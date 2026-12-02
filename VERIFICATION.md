@@ -68,3 +68,8 @@
   açılıyor ve 2160p–144p listeleniyor; sürükleme çalışıyor, sürükleyince menü açılmıyor.
 - 8K: zCLOJ9j1k2Y AV1 7680×4320 MP4, 1,8 GB, 304,5 sn (≈6 MB/sn). Mini liste (182 video) ve kanal listeleri (8) canlı okundu.
 - Doğrulanamadı: altyazının gerçek YouTube videosuna gömülmesi (429 sürüyor), Windows.
+
+### 3.3.2
+- Ayrı Brave profilinde yeniden üretildi: 3.0.0 → 3.3.1 dosyaları + iki yeniden başlatma = eski kod; 3.3.2 = yeni kod.
+- `pushState` ile sayfa değişince eski kod ilk adresi, yeni kod o anki adresi gönderiyor.
+- Python 208, arayüz 27, uzantı 100 test geçti.

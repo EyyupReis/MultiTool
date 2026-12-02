@@ -10,21 +10,27 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 const SOURCE_FILES = readdirSync(ROOT).filter((name) => /\.(js|html|css|json|md)$/.test(name));
 
-test('manifest: MV3, version 3.3.1, contract permissions', () => {
+test('manifest: MV3, version 3.3.2, contract permissions', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '3.3.1');
+  assert.equal(manifest.version, '3.3.2');
   assert.equal(manifest.name, 'MultiTool');
   assert.deepEqual(
     [...manifest.permissions].sort(),
     ['contextMenus', 'cookies', 'downloads', 'nativeMessaging', 'notifications', 'scripting', 'storage', 'webRequest'],
   );
   assert.deepEqual([...manifest.host_permissions].sort(), ['http://*/*', 'https://*/*']);
-  assert.deepEqual(manifest.background, {service_worker: 'background.js', type: 'module'});
+  assert.deepEqual(manifest.background, {service_worker: `sw-${manifest.version}.js`, type: 'module'});
   assert.match(manifest.content_security_policy.extension_pages, /connect-src http:\/\/127\.0\.0\.1:8765/);
   assert.deepEqual(Object.keys(manifest.icons), ['16', '32', '48', '128']);
   assert.ok(!manifest.externally_connectable, 'web pages must not be able to message the extension');
   assert.ok(!manifest.web_accessible_resources, 'no extension page is exposed to web pages');
   assert.ok(!manifest.permissions.includes('tabs'), 'host permissions are enough for tab URLs');
+});
+
+test('service worker entry carries the version (an unchanged name keeps the old worker running)', () => {
+  const entries = readdirSync(ROOT).filter((name) => /^sw-.*\.js$/.test(name));
+  assert.deepEqual(entries, [`sw-${manifest.version}.js`]);
+  assert.match(readFileSync(join(ROOT, entries[0]), 'utf8'), /^import '\.\/background\.js';$/m);
 });
 
 test('overlay: the pointer is captured only once a drag begins (else clicks never reach the buttons)', () => {

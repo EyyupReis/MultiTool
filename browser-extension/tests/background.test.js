@@ -46,6 +46,19 @@ test('registers every listener synchronously', () => {
   }
 });
 
+test('the video shown now is used, not the one the page was loaded with (YouTube without reload)', async () => {
+  const first = 'https://www.youtube.com/watch?v=aaaaaaaaaaa';
+  const second = 'https://www.youtube.com/watch?v=bbbbbbbbbbb';
+  const {message} = setup();
+  const from = (extra) => sender({tab: {id: 3, url: second}, url: first, frameId: 0, ...extra});
+  const best = async (body, who) => (await message({type: 'mt:sources', dom: [], perf: [], ...body}, who)).candidates[0].url;
+  assert.equal(await best({href: second}, from()), second);
+  assert.equal(await best({}, from()), second, 'older script: the tab address of the top frame');
+  assert.equal(await best({href: 'https://evil.example/x'}, from()), second, 'another origin is not believed');
+  const frame = from({frameId: 7, url: 'https://player.example/embed/1'});
+  assert.equal(await best({href: 'https://player.example/embed/2'}, frame), 'https://player.example/embed/2');
+});
+
 test('overlay transcribe posts /api/transcribe without a model (server decides)', async () => {
   const {fetchImpl, message} = setup();
   const reply = await message({type: 'mt:transcribe', url: 'https://cdn.example.edu/l5.mp4', title: 'Ders 5'});

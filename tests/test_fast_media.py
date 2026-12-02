@@ -476,6 +476,33 @@ class ReadAheadTests(unittest.TestCase):
         self.assertIn('yeterli yer yok', str(caught.exception))
 
 
+class EmptyPageTests(unittest.TestCase):
+    def test_a_page_without_streams_explains_itself_and_is_never_cached(self):
+        ytinfo.clear()
+        self.addCleanup(ytinfo.clear)
+        url = 'https://www.youtube.com/watch?v=nnnnnnnnnnn'
+        answers = [("[youtube] nnnnnnnnnnn: Sign in to confirm you’re not a bot. https://x/y", {'id': 'n'}),
+                   ('[youtube] nnnnnnnnnnn: This live event will begin in 2 hours.', {'id': 'n', 'formats': []}),
+                   ('', {'id': 'n', 'formats': [{'format_id': '1'}]})]
+
+        def read(config, target, reuse):
+            reason, info = answers.pop(0)
+            if reason:
+                config['logger'].warning(reason)
+            return info
+        with patch.object(ytinfo, '_read_page', side_effect=read), \
+                patch.object(ytinfo.network, 'route_for', return_value=(None, None)):
+            with self.assertRaises(ytinfo.NothingOffered) as caught:
+                ytinfo.extract(url)
+            self.assertIn('bot', str(caught.exception))
+            self.assertFalse(ytinfo.has(url))
+            with self.assertRaises(fast_media.DownloadFailed) as caught:
+                fast_media._extract_patiently(lambda: ytinfo.extract(url), lambda **f: None, lambda: None)
+            self.assertIn('begin in 2 hours', str(caught.exception))
+            self.assertEqual(ytinfo.extract(url)['formats'], [{'format_id': '1'}])
+        self.assertTrue(ytinfo.has(url))
+
+
 class ChannelPlaylistTests(unittest.TestCase):
     def test_playlists_tab_lists_playlists_only(self):
         ytinfo.clear()

@@ -145,7 +145,7 @@
     let reply;
     try {
       if (!chrome.runtime?.id) throw new Error('Extension context invalidated.');
-      reply = await chrome.runtime.sendMessage(message);
+      reply = await chrome.runtime.sendMessage({...message, href: location.href});
     } catch (error) {
       // The extension was reloaded while this page stayed open.
       if (/context invalidated/i.test(error?.message || '')) {
@@ -453,9 +453,16 @@
     for (const button of pill.querySelectorAll('button')) button.setAttribute('aria-expanded', String(open));
   }
 
+  let shownHref = location.href;
+
   function layout() {
     frame = 0;
     if (!enabled) return;
+    if (location.href !== shownHref) {
+      // Another video without a reload (YouTube): the open menu belongs to the old one.
+      shownHref = location.href;
+      panel?.close();
+    }
     placeHost();
     const fullscreen = document.fullscreenElement;
     const canShowInFullscreen = !!fullscreenParent();

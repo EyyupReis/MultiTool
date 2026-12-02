@@ -234,6 +234,43 @@ def _note_rate_limit(exc: BaseException) -> None:
         _limited_until = time.monotonic() + RATE_LIMIT_PAUSE
 
 
+# --------------------------------------------------------------------------- empty pages
+class NothingOffered(ValueError):
+    """The page was read but offers no stream; the message says why (never cached)."""
+
+
+_reasons = threading.local()
+
+
+class _ReasonLogger:
+    """Keeps the warnings yt-dlp gives for a page without formats (per thread)."""
+
+    def debug(self, message):
+        pass
+
+    info = debug
+
+    def warning(self, message):
+        _reasons.lines = [*getattr(_reasons, 'lines', [])[-9:], str(message)]
+
+    error = warning
+
+
+BOT_CHECK = ('YouTube bu bağlantıda “bot değilim / oturum aç” doğrulaması istiyor. Biraz bekleyip yeniden dene ya da '
+             'VPN / proxy sunucusunu değiştir.')
+
+
+def require_streams(info: dict, reason: str) -> None:
+    if info.get('_type') in {'playlist', 'multi_video'} or info.get('formats') or info.get('url') \
+            or info.get('subtitles') or info.get('automatic_captions'):
+        return
+    text = re.sub(r'https?://\S+', '', reason)
+    if 'not a bot' in text.lower() or 'bot olmadığınızı' in text.lower():
+        raise NothingOffered(BOT_CHECK)
+    text = re.sub(r'^\s*(\[[^]]*\]\s*)?[\w-]*:?\s*', '', text).strip()[:200]
+    raise NothingOffered('Kaynakta indirilebilir biçim bulunamadı.' + (f' ({text})' if text else ''))
+
+
 # --------------------------------------------------------------------------- sessions
 def _take_session(config: dict):
     """An idle warm session for this proxy, or a new one."""
@@ -295,6 +332,7 @@ def base_config(url: str, page_url: str = '', headers: dict | None = None, proxy
     from .media_task import ytdlp_config
 
     config, _, _ = ytdlp_config(url, page_url, {'kind': 'video'}, 1, headers, inspect=True, proxy=proxy)
+    config['logger'] = _ReasonLogger()
     return config
 
 
@@ -354,9 +392,13 @@ def _extract_slot(url: str, page_url: str, headers: dict | None) -> dict:
     reuse = is_youtube(url) and not any((headers or {}).values()) and not config.get('cookiesfrombrowser')
     for attempt in range(2):
         try:
+            _reasons.lines = []
             info = _read_page(config, url, reuse)
             if not info:
                 raise ValueError('Kaynakta bilgi bulunamadı.')
+            lines = getattr(_reasons, 'lines', [])
+            bot = next((line for line in lines if 'not a bot' in line.lower()), '')
+            require_streams(info, bot or (lines[-1] if lines else ''))
             return info
         except Exception as exc:
             _note_rate_limit(exc)

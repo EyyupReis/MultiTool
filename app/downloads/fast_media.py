@@ -297,6 +297,8 @@ def _extract_patiently(extract: Callable[[], dict], update: Callable[..., None],
     for wait in (*RATE_LIMIT_WAITS, None):
         try:
             return extract()
+        except ytinfo.NothingOffered as exc:
+            raise DownloadFailed(str(exc), permanent=False) from None
         except ValueError:
             raise
         except Exception as exc:  # noqa: BLE001 - the yt-dlp path reports the real error

@@ -1,5 +1,13 @@
 # Değişiklikler
 
+## MultiTool 3.3.2 — 2 Aralık 2026
+
+- **Doğru video:** YouTube'da sayfa yenilenmeden başka videoya geçilince MT ilk açılan videonun kalitelerini gösteriyor (ve onu
+  indiriyor) olmaktan çıktı; video değişince açık menü kapanır.
+- **Uzantı gerçekten güncellenir:** Brave, `--load-extension` uzantısında eski arka plan kodunu (3.0.0) çalıştırmayı sürdürüyordu.
+  Arka plan dosyasının adı artık sürüm taşır (`sw-<sürüm>.js`; her sürümde manifest ile birlikte değişir, test denetler).
+- Biçim sunmayan sayfa önbelleğe alınmaz ve nedeni yazılır (ör. YouTube bot doğrulaması).
+
 ## MultiTool 3.3.1 — 2 Aralık 2026
 
 - **Uzantı:** videonun üstündeki MT düğmesine basınca hiçbir şey olmaması giderildi (sürükleme özelliği tıklamayı yutuyordu).

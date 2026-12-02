@@ -105,11 +105,23 @@ export function registerBackground(chrome, {fetchImpl, sleep, now = () => Date.n
 
   /* ------------------------------- messages ------------------------------- */
 
+  /**
+   * Page of a content script message. `sender.url` stays at the address the document was
+   * loaded with, so on sites that switch videos without a reload (YouTube) it names the
+   * *first* video; the script reports its current address instead (same origin only).
+   */
+  function pageOf(message, sender, tabUrl) {
+    const loaded = httpUrl(sender.url);
+    const current = httpUrl(message.href);
+    if (current && new URL(current).origin === new URL(loaded || tabUrl).origin) return current;
+    return sender.frameId === 0 ? tabUrl : loaded || tabUrl;
+  }
+
   async function handleContentMessage(message, sender) {
     const tab = sender.tab;
     const tabUrl = httpUrl(tab?.url);
     if (!Number.isInteger(tab?.id) || !tabUrl) throw new Error('Bu sayfada MultiTool kullanılamaz.');
-    const pageUrl = httpUrl(sender.url) || tabUrl;
+    const pageUrl = pageOf(message, sender, tabUrl);
 
     switch (message.type) {
       case 'mt:overlay-info':
