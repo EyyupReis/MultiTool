@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sayfadaki bağlantılar · MultiTool</title>
+    <link rel="stylesheet" href="grabber.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img class="brand-icon" src="icon.svg" width="32" height="32" alt="" />
+      <div class="brand">
+        <strong>Sayfadaki bağlantılar</strong>
+        <span id="page" class="page">Yükleniyor…</span>
+      </div>
+      <span id="total" class="pill-count"></span>
+    </header>
+
+    <section class="toolbar" aria-label="Filtreler">
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3" /></svg>
+        <input id="search" type="search" placeholder="Ara (adres, metin, dosya adı)" autocomplete="off" />
+      </label>
+      <label class="ext">
+        <span>Uzantılar</span>
+        <input id="extensions" type="text" placeholder="ör. mp4, zip, pdf" autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="toggle">
+        <input id="same-domain" type="checkbox" role="switch" />
+        <span class="switch" aria-hidden="true"></span>
+        <span>Yalnızca bu alan adı</span>
+      </label>
+      <div class="bulk-select">
+        <button id="select-all" class="btn small" type="button">Tümünü seç</button>
+        <button id="select-none" class="btn small" type="button">Hiçbiri</button>
+      </div>
+    </section>
+
+    <main id="groups" class="groups" aria-live="polite"></main>
+    <p id="empty" class="empty" hidden>Gösterilecek bağlantı yok.</p>
+
+    <footer class="actions">
+      <span id="selected" class="selected">0 seçili</span>
+      <span id="result" class="result" role="status" aria-live="polite"></span>
+      <button id="queue" class="btn" type="button">Kuyruğa ekle</button>
+      <button id="start" class="btn primary" type="button">Hemen başlat</button>
+    </footer>
+
+    <script type="module" src="grabber.js"></script>
+  </body>
+</html>

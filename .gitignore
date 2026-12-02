@@ -1,0 +1,28 @@
+# Python ortamı ve önbellekler
+.venv/
+.venv.*/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Kurulum durumu ve günlükler
+.install/
+*.log
+
+# Yerel veri / sırlar (kullanıcı verisi proje dışında tutulur)
+data/
+.env
+browser-token
+
+# Yarım indirmeler ve sürüm paketleri
+*.mtpart
+*.mtstate
+MultiTool-*.tar.gz
+MultiTool-*.zip
+*.sha256
+
+# Araçlar
+node_modules/
+test-results/
+playwright-report/
+.DS_Store

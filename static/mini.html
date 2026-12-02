@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0f1115">
+  <title>MultiTool · İndirme</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <script src="/static/js/theme-boot.js"></script>
+  <link rel="stylesheet" href="/static/css/mini.css">
+  <script type="module" src="/static/js/mini/main.js"></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d5dfc"/><stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-document" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+  <symbol id="i-program" viewBox="0 0 24 24"><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+  <symbol id="i-other" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 14 4-5"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-loader" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+</svg>
+
+<div class="mini" id="app" aria-live="off">
+  <div class="offline" id="offline" role="status" hidden>
+    <svg class="i"><use href="#i-plug"/></svg>
+    <span>MultiTool'a bağlanılamıyor — yeniden deneniyor…</span>
+  </div>
+
+  <!-- ───────── loading / message ───────── -->
+  <section class="screen screen-message" id="screen-loading">
+    <div class="message">
+      <svg class="i spin message-icon"><use href="#i-loader"/></svg>
+      <p class="message-text" id="loading-text">Yükleniyor…</p>
+    </div>
+  </section>
+
+  <section class="screen screen-message" id="screen-message" hidden>
+    <div class="message">
+      <span class="message-badge"><svg class="i"><use href="#i-info"/></svg></span>
+      <h1 class="message-title" id="message-title">İndirme bulunamadı</h1>
+      <p class="message-text" id="message-text"></p>
+      <button class="btn btn-secondary" type="button" id="message-close">Kapat</button>
+    </div>
+  </section>
+
+  <!-- ───────── progress ───────── -->
+  <section class="screen" id="screen-progress" hidden>
+    <header class="head">
+      <span class="file-icon" id="p-icon" data-cat="other"><svg class="i"><use href="#i-other"/></svg></span>
+      <div class="head-text">
+        <h1 class="file-name" id="p-name">—</h1>
+        <p class="file-sub">
+          <span id="p-host"></span><span class="sep" id="p-cat-sep">·</span><span id="p-cat"></span>
+          <span class="frag-chip" id="p-frag" hidden></span>
+        </p>
+      </div>
+      <span class="pill" id="p-status" data-tone="neutral">—</span>
+    </header>
+
+    <div class="body" id="p-body">
+      <div class="note" id="p-note" role="status" hidden>
+        <svg class="i"><use href="#i-info"/></svg><span id="p-note-text"></span>
+      </div>
+
+      <div class="hero">
+        <div class="hero-main">
+          <div class="hero-pct" id="p-pct">—</div>
+          <div class="hero-bytes" id="p-bytes"></div>
+        </div>
+        <div class="hero-side">
+          <div class="hero-speed" id="p-speed">—</div>
+          <div class="hero-eta" id="p-eta"></div>
+        </div>
+      </div>
+      <div class="bar" id="p-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="İndirme ilerlemesi">
+        <div class="bar-layer" id="p-bar-layer"></div>
+      </div>
+
+      <div class="error-box" id="p-error" role="alert" hidden>
+        <svg class="i"><use href="#i-alert"/></svg>
+        <div class="error-text">
+          <strong>İndirme durdu</strong>
+          <p id="p-error-text"></p>
+          <p class="error-hint" id="p-error-hint" hidden>
+            Bağlantının süresi dolmuş olabilir. Sayfadan indirmeyi tekrar başlat; uzantı adresi otomatik yeniler.
+          </p>
+        </div>
+      </div>
+
+      <dl class="stats" id="p-stats">
+        <div class="stat"><dt>Boyut</dt><dd id="s-size">—</dd></div>
+        <div class="stat"><dt>İndirilen</dt><dd id="s-done">—</dd></div>
+        <div class="stat"><dt>Ortalama hız</dt><dd id="s-avg">—</dd></div>
+        <div class="stat"><dt>Bağlantı</dt><dd id="s-conn">—</dd></div>
+        <div class="stat"><dt>Kalan süre</dt><dd id="s-eta">—</dd></div>
+        <div class="stat"><dt>Geçen süre</dt><dd id="s-elapsed">—</dd></div>
+        <div class="stat"><dt>Hız</dt><dd id="s-speed">—</dd></div>
+        <div class="stat"><dt>Devam desteği</dt><dd id="s-resume">—</dd></div>
+        <div class="stat stat-wide"><dt><svg class="i"><use href="#i-globe"/></svg>Ağ yolu</dt><dd id="s-route">—</dd></div>
+        <div class="stat stat-wide"><dt><svg class="i"><use href="#i-folder"/></svg>Kaydedilecek yer</dt><dd id="s-dir">—</dd></div>
+      </dl>
+
+      <div class="graph" id="p-graph">
+        <div class="graph-head">
+          <span class="graph-title">Hız · son 60 sn</span>
+          <span class="graph-legend">
+            <span>Şu an <b id="g-current">—</b></span>
+            <span>Tepe <b id="g-peak">—</b></span>
+          </span>
+        </div>
+        <canvas id="g-canvas" aria-label="Son 60 saniyenin hız grafiği" role="img"></canvas>
+        <span class="graph-max" id="g-max"></span>
+        <span class="graph-empty" id="g-empty">Veri bekleniyor…</span>
+      </div>
+
+      <section class="conns" id="p-conns">
+        <button class="conns-toggle" type="button" id="conns-toggle" aria-expanded="false" aria-controls="conns-panel">
+          <svg class="i chevron"><use href="#i-chevron"/></svg>
+          <span>Bağlantılar</span>
+          <span class="conns-count" id="conns-count"></span>
+        </button>
+        <div class="conns-panel" id="conns-panel" hidden>
+          <table class="conns-table">
+            <thead>
+              <tr><th>#</th><th>Aralık (MB)</th><th>İnen</th><th class="num">%</th><th class="num">Hız</th><th>Durum</th></tr>
+            </thead>
+            <tbody id="conns-body"></tbody>
+          </table>
+          <p class="conns-empty" id="conns-empty" hidden>Bu indirme bölümlere ayrılmıyor.</p>
+        </div>
+      </section>
+    </div>
+
+    <footer class="foot" id="p-foot">
+      <div class="foot-row" id="p-actions">
+        <div class="limit" id="p-limit">
+          <label class="switch" title="Bu indirmenin hızını sınırla">
+            <input type="checkbox" id="limit-toggle">
+            <span class="switch-track"></span>
+            <span class="switch-label">Hız sınırı</span>
+          </label>
+          <span class="limit-input">
+            <input type="text" inputmode="numeric" id="limit-value" placeholder="1024" aria-label="Hız sınırı (KB/sn)" disabled>
+            <span>KB/sn</span>
+          </span>
+        </div>
+        <div class="buttons">
+          <button class="btn btn-ghost" type="button" id="btn-hide" title="Pencereyi gizle (Esc) — indirme sürer">
+            <svg class="i"><use href="#i-minus"/></svg>Gizle
+          </button>
+          <button class="btn btn-secondary" type="button" id="btn-cancel">İptal</button>
+          <button class="btn btn-secondary" type="button" id="btn-copy-page" title="Adresi yenile: sayfayı tarayıcıda açıp indirmeyi yeniden başlat" hidden>
+            <svg class="i"><use href="#i-copy"/></svg>Sayfa adresini kopyala
+          </button>
+          <button class="btn btn-primary" type="button" id="btn-toggle">
+            <svg class="i"><use href="#i-pause"/></svg><span>Duraklat</span>
+          </button>
+        </div>
+      </div>
+      <div class="foot-row confirm" id="p-confirm" hidden>
+        <span class="confirm-text"><svg class="i"><use href="#i-alert"/></svg>İndirme iptal edilsin mi?</span>
+        <div class="buttons">
+          <button class="btn btn-ghost" type="button" id="confirm-no">Vazgeç</button>
+          <button class="btn btn-danger" type="button" id="confirm-yes">İptal et</button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ───────── completed ───────── -->
+  <section class="screen" id="screen-done" hidden>
+    <div class="body done-body">
+      <div class="done-hero">
+        <svg class="done-check" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="done-ring" cx="32" cy="32" r="28"/>
+          <path class="done-tick" d="m20 33 8.5 8.5L45 24"/>
+        </svg>
+        <div class="done-head">
+          <h1 class="done-title">İndirme tamamlandı</h1>
+          <p class="done-name" id="d-name">—</p>
+        </div>
+      </div>
+
+      <dl class="stats stats-3" id="d-stats">
+        <div class="stat"><dt>Boyut</dt><dd id="d-size">—</dd></div>
+        <div class="stat"><dt>Toplam süre</dt><dd id="d-time">—</dd></div>
+        <div class="stat"><dt>Ortalama hız</dt><dd id="d-avg">—</dd></div>
+        <div class="stat stat-wide stat-path">
+          <dt><svg class="i"><use href="#i-folder"/></svg>Kaydedildiği yer</dt>
+          <dd id="d-path">—</dd>
+        </div>
+      </dl>
+
+      <div class="extra" id="d-checksum" hidden>
+        <span class="extra-icon"><svg class="i"><use href="#i-hash"/></svg></span>
+        <div class="extra-main">
+          <span class="extra-label" id="d-checksum-algo">SHA-256</span>
+          <code class="extra-value" id="d-checksum-value"></code>
+        </div>
+        <button class="icon-btn" type="button" id="d-checksum-copy" title="Kopyala" aria-label="Sağlama değerini kopyala" hidden>
+          <svg class="i"><use href="#i-copy"/></svg>
+        </button>
+      </div>
+
+      <div class="extra" id="d-scan" data-state="" hidden>
+        <span class="extra-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+        <div class="extra-main">
+          <span class="extra-label">Virüs taraması (ClamAV)</span>
+          <span class="extra-value" id="d-scan-text"></span>
+        </div>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" id="d-autoclose">
+        <span>Bitince bu pencereyi otomatik kapat</span>
+      </label>
+    </div>
+
+    <footer class="foot">
+      <div class="foot-row countdown" id="d-countdown" hidden>
+        <span class="countdown-text"><span class="countdown-ring" id="d-countdown-ring"></span><span id="d-countdown-text">Pencere 4 sn içinde kapanacak</span></span>
+        <button class="btn btn-ghost btn-sm" type="button" id="d-countdown-stop">Kapatma</button>
+      </div>
+      <div class="foot-row">
+        <button class="btn btn-ghost" type="button" id="d-close">Kapat</button>
+        <div class="buttons">
+          <div class="menu-wrap">
+            <button class="btn btn-secondary" type="button" id="d-checksum-btn" aria-haspopup="menu" aria-expanded="false">
+              <svg class="i"><use href="#i-hash"/></svg>Sağlama<svg class="i chevron-sm"><use href="#i-chevron"/></svg>
+            </button>
+            <div class="menu" id="d-checksum-menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-algo="md5">MD5</button>
+              <button type="button" role="menuitem" data-algo="sha1">SHA-1</button>
+              <button type="button" role="menuitem" data-algo="sha256">SHA-256</button>
+            </div>
+          </div>
+          <button class="btn btn-secondary" type="button" id="d-reveal"><svg class="i"><use href="#i-folder"/></svg>Klasörü aç</button>
+          <button class="btn btn-primary" type="button" id="d-open"><svg class="i"><use href="#i-open"/></svg>Aç</button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ───────── add (clipboard) ───────── -->
+  <section class="screen" id="screen-folder" hidden>
+    <header class="head">
+      <span class="file-icon" id="f-icon" data-cat="other"><svg class="i"><use href="#i-folder"/></svg></span>
+      <div class="head-text">
+        <h1 class="file-name" id="f-name">Nereye kaydedilsin?</h1>
+        <p class="file-sub"><span id="f-host"></span></p>
+      </div>
+      <span class="pill" data-tone="accent">Klasör bekleniyor</span>
+    </header>
+
+    <div class="body add-body">
+      <div class="note" role="status">
+        <svg class="i"><use href="#i-info"/></svg>
+        <span>Klasörü seçene kadar hiçbir şey indirilmez. Seçtiğin an indirme tam hızla başlar.</span>
+      </div>
+      <div class="f-media" id="f-media" hidden>
+        <img class="f-thumb" id="f-thumb" alt="" referrerpolicy="no-referrer">
+        <div class="f-media-text"><strong id="f-title"></strong><small id="f-meta"></small></div>
+      </div>
+      <div class="add-common">
+        <div class="kv">
+          <span class="kv-label"><svg class="i"><use href="#i-folder"/></svg>Kaydedilecek yer</span>
+          <span class="kv-value" id="f-folder"></span>
+          <input class="kv-input" type="text" id="f-folder-input" spellcheck="false" autocomplete="off" hidden>
+          <button class="btn btn-secondary btn-sm" type="button" id="f-change">Değiştir…</button>
+        </div>
+      </div>
+      <label class="check-line"><input type="checkbox" id="f-dont-ask"><span>Bir dahaki sefere sorma, doğrudan bu klasöre indir</span></label>
+    </div>
+
+    <footer class="foot">
+      <div class="foot-row">
+        <span class="foot-hint" id="f-error" role="alert"></span>
+        <div class="buttons">
+          <button class="btn btn-ghost" type="button" id="f-cancel">Vazgeç</button>
+          <button class="btn btn-primary" type="button" id="f-start"><svg class="i"><use href="#i-download"/></svg><span>Buraya indir</span></button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <section class="screen" id="screen-add" hidden>
+    <header class="head">
+      <span class="file-icon" id="a-icon" data-cat="link"><svg class="i"><use href="#i-link"/></svg></span>
+      <div class="head-text">
+        <h1 class="file-name">Bağlantı yakalandı</h1>
+        <p class="file-sub"><span id="a-host"></span></p>
+      </div>
+      <span class="pill" id="a-pill" data-tone="accent">İnceleniyor</span>
+    </header>
+
+    <div class="body add-body">
+      <div class="url-line">
+        <code id="a-url"></code>
+        <button class="icon-btn icon-btn-sm" type="button" id="a-url-copy" title="Bağlantıyı kopyala" aria-label="Bağlantıyı kopyala">
+          <svg class="i"><use href="#i-copy"/></svg>
+        </button>
+      </div>
+
+      <div class="probing" id="a-probing">
+        <svg class="i spin"><use href="#i-loader"/></svg>
+        <div>
+          <strong>Bağlantı inceleniyor…</strong>
+          <p id="a-probing-text">Boyut ve kalite seçenekleri alınıyor. Beklemeden de indirebilirsin.</p>
+        </div>
+      </div>
+
+      <div class="note note-warn" id="a-failed" hidden>
+        <svg class="i"><use href="#i-alert"/></svg>
+        <span id="a-failed-text">Bağlantı incelenemedi.</span>
+      </div>
+
+      <!-- direct file -->
+      <div class="add-section" id="a-file" hidden>
+        <label class="field">
+          <span class="field-label">Dosya adı</span>
+          <input type="text" id="a-filename" spellcheck="false" autocomplete="off">
+        </label>
+        <div class="facts">
+          <span class="fact"><span>Boyut</span><b id="a-size">—</b></span>
+          <span class="fact"><span>Tür</span><b id="a-cat">—</b></span>
+        </div>
+      </div>
+
+      <!-- media -->
+      <div class="add-section" id="a-media" hidden>
+        <div class="media-title">
+          <strong id="a-title"></strong>
+          <span class="media-duration" id="a-duration"></span>
+        </div>
+        <div class="segmented" role="radiogroup" aria-label="İndirme türü" id="a-kind">
+          <button type="button" role="radio" data-value="video" aria-checked="true"><svg class="i"><use href="#i-video"/></svg>Video</button>
+          <button type="button" role="radio" data-value="audio" aria-checked="false"><svg class="i"><use href="#i-audio"/></svg>Ses</button>
+        </div>
+        <div id="a-video-opts">
+          <div class="field">
+            <span class="field-label">Kalite</span>
+            <div class="quality" role="radiogroup" aria-label="Kalite" id="a-quality"></div>
+          </div>
+          <div class="field field-inline">
+            <span class="field-label">Biçim</span>
+            <div class="segmented segmented-sm" role="radiogroup" aria-label="Kapsayıcı biçimi" id="a-container"></div>
+          </div>
+        </div>
+        <div class="audio-best" id="a-audio-opts" hidden>
+          <svg class="i"><use href="#i-audio"/></svg>
+          <div><strong>En iyi ses</strong><p>Özgün en iyi ses akışı indirilir; yeniden kodlama yapılmaz.</p></div>
+        </div>
+      </div>
+
+      <div class="add-common">
+        <div class="kv">
+          <span class="kv-label"><svg class="i"><use href="#i-folder"/></svg>Klasör</span>
+          <span class="kv-value" id="a-folder">İndirilenler</span>
+          <button class="btn btn-ghost btn-sm" type="button" id="a-folder-change">Değiştir…</button>
+        </div>
+        <div class="kv">
+          <span class="kv-label"><svg class="i"><use href="#i-gauge"/></svg>Bağlantı</span>
+          <span class="range">
+            <input type="range" min="1" max="16" step="1" value="8" id="a-conns" aria-label="Bağlantı sayısı">
+            <output id="a-conns-out" for="a-conns">8</output>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <div class="foot-row">
+        <span class="foot-hint" id="a-error" role="alert"></span>
+        <div class="buttons">
+          <button class="btn btn-ghost" type="button" id="a-cancel">Vazgeç</button>
+          <button class="btn btn-secondary" type="button" id="a-queue">Kuyruğa ekle</button>
+          <button class="btn btn-primary" type="button" id="a-start"><svg class="i"><use href="#i-download"/></svg><span>Şimdi indir</span></button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+</body>
+</html>

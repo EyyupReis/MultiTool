@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <title>MultiTool</title>
+  <defs>
+    <linearGradient id="mt-tile" x1="8" y1="8" x2="248" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6d5dfc"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="mt-light" x1="128" y1="8" x2="128" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".18"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0b1030" stop-opacity=".12"/>
+    </linearGradient>
+  </defs>
+  <!-- Squircle tile: diagonal brand gradient + soft top light -->
+  <path d="M76 8h104c48 0 68 20 68 68v104c0 48-20 68-68 68H76c-48 0-68-20-68-68V76C8 28 28 8 76 8Z" fill="url(#mt-tile)"/>
+  <path d="M76 8h104c48 0 68 20 68 68v104c0 48-20 68-68 68H76c-48 0-68-20-68-68V76C8 28 28 8 76 8Z" fill="url(#mt-light)"/>
+  <!-- Glyph: download arrow landing on a sound waveform -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#1b1a4a" stroke-opacity=".18" transform="translate(0 5)">
+      <path d="M128 55v72M94 95l34 34 34-34" stroke-width="24"/>
+      <path d="M72 183v8M100 175v24M128 169v36M156 175v24M184 183v8" stroke-width="16"/>
+    </g>
+    <g stroke="#fff">
+      <path d="M128 55v72M94 95l34 34 34-34" stroke-width="24"/>
+      <path d="M72 183v8M100 175v24M128 169v36M156 175v24M184 183v8" stroke-width="16"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "MultiTool",
+  "version": "3.2.0",
+  "description": "Videoları ve dosyaları MultiTool ile hızlı indirin, dersleri yazıya dönüştürün.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "scripting",
+    "webRequest",
+    "downloads",
+    "cookies",
+    "contextMenus",
+    "notifications",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "exclude_matches": ["http://127.0.0.1:8765/*", "http://localhost:8765/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_title": "MultiTool",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:8765"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3weM7oraTD+vLtDvVPPuYwmmHoVnfg9i+8dDJ7ydIUD/dEq5DHG1S4V4lJ/S6LLPez2R2xU/aeMKblGHH0YZbJPa8T16qPsFfM7ikJRR64XZ4eCzeNRb4rPh6tXIogjeEVw0kSR+oAXdMLPZTPE/fvCXpoSwx95Qj83LCaTvyeLduCwHHjc+iCbDdqAJTsii4V2d6WMW8Pfr1234YEmQoAYw6COAgM/nWOp0SgWlav3lmUEgjqtinEzoLh6Pcskx8E5CkDSVlo8fT4Y/bCvj7b+sW0hk6KUcjMNK7/bdiS2IsqdXyS1WmgUv3y0hbczhIt8urI0cetnf6Cb1AkvJYQIDAQAB"
+}

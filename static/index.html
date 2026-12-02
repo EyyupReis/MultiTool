@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0f1115">
+  <title>MultiTool</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <script src="/static/js/theme-boot.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script type="module" src="/static/js/main.js"></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-transcript" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-document" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+  <symbol id="i-program" viewBox="0 0 24 24"><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+  <symbol id="i-other" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0v1h4a1 1 0 0 1 1 1v4h-1a2 2 0 1 0 0 4h1v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H5V7a1 1 0 0 1 1-1h4z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 14 4-5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.9-1.6-.9-2.5 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5z"/><path d="M7.5 11h.01M10 7h.01M15 7.5h.01"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
+  <symbol id="i-loader" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5" opacity=".55"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 5.5h1.5v1.5H4zM4 11.25h1.5v1.5H4zM4 17h1.5v1.5H4z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-arrow-top" viewBox="0 0 24 24"><path d="M5 4h14"/><path d="M12 20V9M7 13.5l5-5 5 5"/></symbol>
+  <symbol id="i-arrow-bottom" viewBox="0 0 24 24"><path d="M5 20h14"/><path d="M12 4v11M7 10.5l5 5 5-5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18"/><rect x="12" y="12" width="6" height="5" rx="1"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6.5M9 14l3-3 3 3"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6.5M9 15l3 3 3-3"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1"/><path d="M9 11h6M9 15h4"/></symbol>
+</svg>
+
+<a class="skip-link" href="#main">İçeriğe geç</a>
+
+<div class="app">
+  <aside class="sidebar" aria-label="Kenar çubuğu">
+    <a class="brand" href="?view=downloads" data-nav="downloads" aria-label="MultiTool, İndirmeler">
+      <img src="/static/icon.svg" width="30" height="30" alt="">
+      <span class="brand-name">MultiTool</span>
+    </a>
+
+    <nav class="nav" aria-label="Ana gezinme">
+      <a class="nav-item" href="?view=downloads" data-nav="downloads">
+        <svg class="i" aria-hidden="true"><use href="#i-download"/></svg>
+        <span class="nav-label">İndirmeler</span>
+        <span class="nav-badge" id="badge-downloads" hidden>0</span>
+      </a>
+      <a class="nav-item" href="?view=transcripts" data-nav="transcripts">
+        <svg class="i" aria-hidden="true"><use href="#i-transcript"/></svg>
+        <span class="nav-label">Transkriptler</span>
+        <span class="nav-badge" id="badge-transcripts" hidden>0</span>
+      </a>
+      <a class="nav-item" href="?view=new" data-nav="new">
+        <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>
+        <span class="nav-label">Yeni</span>
+        <kbd class="nav-kbd" aria-hidden="true">N</kbd>
+      </a>
+      <a class="nav-item" href="?view=settings" data-nav="settings">
+        <svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>
+        <span class="nav-label">Ayarlar</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <section class="health" id="health" aria-label="Sistem durumu">
+        <div class="health-head">
+          <span class="health-dot" id="health-dot" data-state="pending"></span>
+          <span id="health-label">Bağlanıyor…</span>
+        </div>
+        <ul class="health-list">
+          <li data-key="engine_ready"><span class="health-mini" data-state="pending"></span>Konuşma motoru</li>
+          <li data-key="ffmpeg"><span class="health-mini" data-state="pending"></span>FFmpeg</li>
+          <li data-key="aria2"><span class="health-mini" data-state="pending"></span>aria2</li>
+          <li data-key="network"><span class="health-mini" data-state="pending"></span><span id="network-label">İnternet</span></li>
+          <li data-key="extension"><a class="health-link" href="?view=settings" data-nav="settings"><span class="health-mini" id="ext-mini" data-state="pending"></span><span id="ext-mini-label">Tarayıcı uzantısı</span></a></li>
+        </ul>
+      </section>
+      <div class="sidebar-meta">
+        <span class="version" id="app-version">v3.0.0</span>
+        <button class="icon-btn icon-btn-sm" id="theme-toggle" type="button" aria-label="Açık temaya geç" title="Temayı değiştir">
+          <svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="main" tabindex="-1">
+    <div class="power-banner" id="power-banner" role="region" aria-labelledby="power-text" hidden>
+      <span class="power-icon"><svg class="i" aria-hidden="true"><use href="#i-power"/></svg></span>
+      <div class="power-copy">
+        <strong id="power-text">Bilgisayar 60 sn içinde kapatılacak</strong>
+        <span id="power-sub">Tüm indirmeler bitti. İptal etmezsen işlem uygulanır.</span>
+      </div>
+      <button class="btn btn-power btn-sm" type="button" id="power-cancel">İptal</button>
+      <span class="sr-only" id="power-live" role="alert"></span>
+    </div>
+
+    <div class="drop-overlay" id="dl-drop" hidden aria-hidden="true">
+      <div class="drop-card">
+        <span class="drop-art"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg></span>
+        <strong>Bağlantıyı bırak</strong>
+        <span>İndirme seçenekleri açılır. Birden çok bağlantı toplu eklenir.</span>
+      </div>
+    </div>
+
+    <!-- ───────────── İndirmeler ───────────── -->
+    <section class="view view-downloads" id="view-downloads" data-view="downloads" aria-labelledby="downloads-title" hidden>
+      <header class="view-head">
+        <div>
+          <h1 id="downloads-title">İndirmeler</h1>
+          <p class="view-sub">Çok bağlantılı, devam ettirilebilir indirmeler.</p>
+        </div>
+        <div class="commandbar" role="group" aria-label="İndirme araçları">
+          <button class="btn btn-secondary btn-sm" type="button" id="dl-batch" title="Desenle ya da bağlantı listesiyle toplu ekle">
+            <svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span>Toplu ekle</span>
+          </button>
+          <button class="btn btn-secondary btn-sm" type="button" id="dl-queue" data-running="false">
+            <svg class="i" aria-hidden="true"><use href="#i-play"/></svg><span id="dl-queue-label">Kuyruğu başlat</span><span class="btn-count" id="dl-queue-count" hidden>0</span>
+          </button>
+          <button class="btn btn-secondary btn-sm" type="button" id="dl-scheduler" aria-describedby="dl-sched-state">
+            <svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span>Zamanlayıcı</span><span class="btn-dot" id="dl-sched-dot" hidden></span>
+          </button>
+          <span class="sr-only" id="dl-sched-state"></span>
+          <span class="commandbar-sep" aria-hidden="true"></span>
+          <button class="btn btn-ghost btn-sm" type="button" id="dl-export" title="Listeyi JSON olarak kaydet (çerez ve başlık içermez)">
+            <svg class="i" aria-hidden="true"><use href="#i-export"/></svg><span>Dışa aktar</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" type="button" id="dl-import" title="JSON listesi ya da satır satır bağlantı içeren dosyayı kuyruğa ekle">
+            <svg class="i" aria-hidden="true"><use href="#i-import"/></svg><span>İçe aktar</span>
+          </button>
+          <input type="file" id="dl-import-file" class="sr-only" tabindex="-1" aria-hidden="true" accept=".json,.txt,application/json,text/plain">
+        </div>
+      </header>
+
+      <div class="banner" id="ext-banner" role="region" aria-labelledby="ext-banner-title" hidden>
+        <span class="banner-icon"><svg class="i" aria-hidden="true"><use href="#i-puzzle"/></svg></span>
+        <div class="banner-text">
+          <strong id="ext-banner-title">Tarayıcı uzantısı henüz ekli değil</strong>
+          <span>Eklenince tarayıcıdaki indirmeler ve videolar tek tıkla buraya gelir.</span>
+        </div>
+        <button class="btn btn-primary btn-sm" type="button" id="ext-banner-add"><span id="ext-banner-label">Şimdi ekle</span></button>
+        <button class="icon-btn icon-btn-sm" type="button" id="ext-banner-close" aria-label="Bu uyarıyı kapat" title="Kapat"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+
+      <form class="addbar" id="add-form" autocomplete="off" novalidate>
+        <label class="addbar-field">
+          <svg class="i" aria-hidden="true"><use href="#i-link"/></svg>
+          <span class="sr-only">İndirilecek bağlantı</span>
+          <input id="add-url" type="url" inputmode="url" placeholder="Bir bağlantı yapıştır — dosya, video sayfası ya da akış (Ctrl+V)" spellcheck="false" aria-describedby="add-hint">
+        </label>
+        <button class="btn btn-primary btn-lg" type="submit" id="add-submit">
+          <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Ekle</span>
+        </button>
+        <span class="sr-only" id="add-hint">Bağlantıyı listeye sürükleyip bırakabilir ya da sayfadayken Ctrl+V ile yapıştırabilirsin.</span>
+      </form>
+
+      <div class="toolbar">
+        <div class="chips" id="category-chips" role="group" aria-label="Kategori"></div>
+        <div class="toolbar-end">
+          <div class="segmented segmented-sm" id="status-filter" role="group" aria-label="Durum"></div>
+          <label class="search">
+            <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+            <span class="sr-only">İndirmelerde ara</span>
+            <input id="downloads-search" type="search" placeholder="Ara…">
+          </label>
+        </div>
+      </div>
+
+      <div class="dl-list-wrap">
+        <div class="dl-list" id="dl-list" role="list" aria-label="İndirme listesi"></div>
+        <div class="empty" id="dl-empty" hidden>
+          <div class="empty-art"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></div>
+          <h2 id="dl-empty-title">Henüz indirme yok</h2>
+          <p id="dl-empty-text">Yukarıya bir bağlantı yapıştır. Tarayıcı uzantısı eklendiyse indirmeler buraya kendiliğinden gelir.</p>
+        </div>
+      </div>
+
+      <footer class="statusbar" id="dl-footer">
+        <div class="statusbar-stats">
+          <span class="stat"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span id="dl-total-speed">0 B/sn</span></span>
+          <span class="stat"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span id="dl-active-count">0 etkin</span></span>
+          <span class="stat stat-muted" id="dl-total-count">0 kayıt</span>
+          <span class="stat stat-muted" id="dl-stats" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span id="dl-stats-text"></span></span>
+          <span class="stat stat-muted" id="dl-sched-info" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span id="dl-sched-text"></span></span>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="button" id="dl-clear">Tamamlananları temizle</button>
+      </footer>
+    </section>
+
+    <!-- ───────────── Transkriptler ───────────── -->
+    <section class="view view-transcripts" id="view-transcripts" data-view="transcripts" aria-labelledby="transcripts-title" hidden>
+      <div class="library">
+        <header class="library-head">
+          <h1 id="transcripts-title">Transkriptler <span class="count-pill" id="job-count">0</span></h1>
+          <a class="btn btn-primary btn-sm" href="?view=new" data-nav="new">
+            <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Yeni</span>
+          </a>
+        </header>
+        <label class="search search-block">
+          <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+          <span class="sr-only">Transkriptlerde ara</span>
+          <input id="library-search" type="search" placeholder="Kütüphanende ara…">
+        </label>
+        <div class="library-list" id="library-list" role="list" aria-label="Transkript kütüphanesi"></div>
+      </div>
+
+      <div class="detail-pane">
+        <div class="empty" id="detail-empty">
+          <div class="empty-art"><svg class="i" aria-hidden="true"><use href="#i-transcript"/></svg></div>
+          <h2>Bir transkript seç</h2>
+          <p>Soldaki kütüphaneden bir kayıt aç ya da yeni bir ders kaydını yazıya dök.</p>
+          <a class="btn btn-secondary" href="?view=new" data-nav="new"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Yeni transkript</span></a>
+        </div>
+
+        <article class="detail" id="detail" hidden aria-labelledby="detail-title">
+          <header class="detail-head">
+            <div class="detail-head-text">
+              <h2 id="detail-title">Transkript</h2>
+              <p class="detail-meta" id="detail-meta"></p>
+            </div>
+            <div class="detail-head-actions">
+              <button class="btn btn-secondary btn-sm" type="button" id="rename-button"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg><span>Adını düzenle</span></button>
+              <button class="icon-btn danger" type="button" id="delete-button" aria-label="Transkripti sil" title="Transkripti sil"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>
+            </div>
+          </header>
+
+          <section class="card progress-card" id="progress-card" hidden aria-label="İşlem durumu">
+            <div class="progress-top">
+              <span class="status-pill" id="job-status" data-tone="accent">İşleniyor</span>
+              <span class="progress-value" id="progress-value">%0</span>
+            </div>
+            <progress class="bar" id="job-progress" max="100" value="0" aria-label="Genel işlem ilerlemesi"></progress>
+
+            <section class="transfer" id="transfer-panel" hidden aria-label="Canlı indirme durumu">
+              <div class="transfer-head">
+                <div>
+                  <span class="eyebrow" id="transfer-phase">MODEL İNDİRMESİ</span>
+                  <strong id="transfer-name"></strong>
+                </div>
+                <span class="transfer-state" id="transfer-state"></span>
+              </div>
+              <div class="transfer-row">
+                <span id="transfer-description">Model indirmesi</span>
+                <strong id="transfer-percent">Hesaplanıyor</strong>
+              </div>
+              <progress class="bar bar-thin" id="transfer-progress" max="100" aria-label="İndirme ilerlemesi"></progress>
+              <dl class="transfer-stats">
+                <div><dt>İndirilen</dt><dd id="transfer-bytes">0 B</dd></div>
+                <div><dt>Hız</dt><dd id="transfer-speed">Ölçülüyor</dd></div>
+                <div><dt>Kalan</dt><dd id="transfer-eta">Hesaplanıyor</dd></div>
+              </dl>
+              <p class="transfer-note" id="transfer-network" aria-live="polite"></p>
+              <p class="transfer-note warn" id="transfer-heartbeat" hidden></p>
+            </section>
+
+            <p class="inline-alert" id="local-connection-alert" role="status" hidden>Yerel uygulamaya erişilemiyor. Uygulamanın açık olduğunu kontrol et; yeniden bağlanılıyor.</p>
+            <div class="progress-bottom">
+              <p id="job-message" aria-live="polite"></p>
+              <button class="btn btn-ghost btn-sm" type="button" id="cancel-button">İptal et</button>
+            </div>
+          </section>
+
+          <section class="card error-card" id="job-error-card" hidden>
+            <svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>
+            <div>
+              <p id="job-error" role="alert"></p>
+              <p class="muted small">Önbellekteki kaynak ve model dosyaları kullanılarak işlem yeniden başlatılır.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" type="button" id="retry-button"><svg class="i" aria-hidden="true"><use href="#i-retry"/></svg><span>Yeniden dene</span></button>
+          </section>
+
+          <section class="card source-card" id="download-card" hidden>
+            <div class="source-card-icon"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></div>
+            <div>
+              <strong>Kaynak dosyan hazır</strong>
+              <p class="muted small" id="download-message"></p>
+            </div>
+            <a class="btn btn-secondary btn-sm" id="source-download" href="#" download><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Kaynak dosyayı indir</span></a>
+          </section>
+
+          <section class="card player-card" id="player-card" hidden aria-label="Ses oynatıcı">
+            <svg class="i player-icon" aria-hidden="true"><use href="#i-headphones"/></svg>
+            <audio id="audio-player" controls preload="metadata"></audio>
+            <label class="speed">
+              <span>Hız</span>
+              <select id="playback-speed" aria-label="Oynatma hızı">
+                <option value="0.75">0,75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1,25×</option>
+                <option value="1.5">1,5×</option>
+                <option value="1.75">1,75×</option>
+                <option value="2">2×</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="card transcript-card" id="transcript-card" aria-labelledby="transcript-heading">
+            <div class="transcript-toolbar">
+              <div class="transcript-label">
+                <h3 id="transcript-heading">Metin</h3>
+                <span class="count-pill" id="segment-count">0 bölüm</span>
+              </div>
+              <div class="transcript-tools">
+                <button class="btn btn-ghost btn-sm" type="button" id="copy-button"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Kopyala</span></button>
+                <button class="btn btn-ghost btn-sm" type="button" id="edit-button"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg><span>Düzenle</span></button>
+                <button class="btn btn-primary btn-sm" type="button" id="save-button" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Kaydet</span></button>
+                <button class="btn btn-ghost btn-sm" type="button" id="discard-button" hidden>Vazgeç</button>
+                <div class="export-group">
+                  <label class="sr-only" for="export-format">Dışa aktarma biçimi</label>
+                  <select id="export-format" class="select-sm">
+                    <option value="txt">TXT</option>
+                    <option value="srt">SRT</option>
+                    <option value="vtt">VTT</option>
+                    <option value="json">JSON</option>
+                  </select>
+                  <button class="btn btn-secondary btn-sm" type="button" id="export-button"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Dışa aktar</span></button>
+                </div>
+              </div>
+            </div>
+            <div class="transcript-filter">
+              <label class="search">
+                <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+                <span class="sr-only">Transkriptte ara</span>
+                <input id="transcript-search" type="search" placeholder="Bu kayıtta bir kelime ara…">
+              </label>
+              <label class="check">
+                <input id="uncertain-only" type="checkbox">
+                <span>Yalnızca kontrol önerilenler</span>
+              </label>
+            </div>
+            <div class="segments" id="transcript-segments"></div>
+            <p class="footnote" id="transcript-footnote">İşaretli bölümlerde model tereddüt etmiştir; işaretsiz metinlerde de hata olabilir. Düzenlenen bölümlerin zaman damgaları korunur.</p>
+          </section>
+        </article>
+      </div>
+    </section>
+
+    <!-- ───────────── Yeni ───────────── -->
+    <section class="view view-new" id="view-new" data-view="new" aria-labelledby="new-title" hidden>
+      <header class="view-head">
+        <div>
+          <h1 id="new-title">Yeni transkript</h1>
+          <p class="view-sub">Ders kayıtlarını bilgisayarında, internete göndermeden yazıya dök.</p>
+        </div>
+      </header>
+
+      <div class="new-grid">
+        <section class="card new-source" aria-labelledby="source-heading">
+          <div class="card-head">
+            <span class="step">1</span>
+            <h2 id="source-heading">Kaynak</h2>
+          </div>
+          <div class="segmented" role="tablist" aria-label="Kaynak türü" id="source-tabs">
+            <button type="button" role="tab" id="tab-file" aria-selected="true" aria-controls="panel-file" class="active">
+              <svg class="i" aria-hidden="true"><use href="#i-upload"/></svg>Dosya
+            </button>
+            <button type="button" role="tab" id="tab-url" aria-selected="false" aria-controls="panel-url" tabindex="-1">
+              <svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Bağlantı
+            </button>
+          </div>
+
+          <div id="panel-file" role="tabpanel" aria-labelledby="tab-file">
+            <input type="file" id="file-input" class="sr-only" tabindex="-1" accept="audio/*,video/*,.mp4,.mkv,.webm,.mov,.avi,.m4v,.mp3,.wav,.m4a,.flac,.ogg,.opus,.aac,.wma,.mpeg,.mpg,.mpga,.m4b,.aiff,.aif,.3gp,.ts">
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-describedby="drop-hint">
+              <div class="dropzone-art"><svg class="i" aria-hidden="true"><use href="#i-upload"/></svg></div>
+              <strong id="file-name">Video veya ses dosyasını buraya bırak</strong>
+              <span id="file-meta">ya da seçmek için tıkla</span>
+              <small id="drop-hint">MP4, MKV, MP3, WAV, M4A ve diğerleri · en çok 4&nbsp;GB</small>
+            </div>
+            <button class="btn btn-ghost btn-sm" type="button" id="clear-file" hidden>Başka dosya seç</button>
+          </div>
+
+          <div id="panel-url" role="tabpanel" aria-labelledby="tab-url" hidden>
+            <label class="field">
+              <span class="field-label">Medya bağlantısı</span>
+              <input id="source-url" type="url" inputmode="url" placeholder="https://…" spellcheck="false" autocomplete="off">
+            </label>
+            <p class="hint">Desteklenen video sayfaları veya doğrudan medya bağlantıları. Yalnızca ses akışı indirilir; kaynağa erişim için internet gerekir.</p>
+          </div>
+
+          <div class="upload-progress" id="upload-progress" hidden>
+            <div class="upload-progress-row"><span id="upload-label">Dosya aktarılıyor</span><strong id="upload-percent">%0</strong></div>
+            <progress class="bar bar-thin" id="upload-bar" max="100" value="0" aria-label="Yükleme ilerlemesi"></progress>
+          </div>
+        </section>
+
+        <section class="card new-options" aria-labelledby="options-heading">
+          <div class="card-head">
+            <span class="step">2</span>
+            <h2 id="options-heading">Tanıma ayarları</h2>
+            <span class="save-state" id="new-save-state" aria-live="polite"></span>
+          </div>
+          <fieldset class="model-picker">
+            <legend class="field-label">Model</legend>
+            <div class="model-grid" id="new-model-grid"></div>
+            <p class="hint" id="new-model-note"></p>
+          </fieldset>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">Konuşma dili</span>
+              <select id="new-language"></select>
+            </label>
+            <label class="field">
+              <span class="field-label">Profil</span>
+              <select id="new-profile"></select>
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">Özel terimler <span class="optional">isteğe bağlı</span></span>
+            <textarea id="new-hotwords" rows="2" maxlength="2000" placeholder="Örn. mitokondri, diferansiyel denklem, kişi adları…"></textarea>
+          </label>
+          <p class="hint hint-accent"><svg class="i" aria-hidden="true"><use href="#i-puzzle"/></svg>Uzantıdan gönderilen kayıtlar da bu ayarları kullanır.</p>
+          <button class="btn btn-primary btn-lg btn-block" type="button" id="start-button">
+            <svg class="i" aria-hidden="true"><use href="#i-wave"/></svg><span id="start-label">Yazıya dönüştür</span>
+          </button>
+          <p class="hint center" id="start-note"></p>
+        </section>
+      </div>
+    </section>
+
+    <!-- ───────────── Ayarlar ───────────── -->
+    <section class="view view-settings" id="view-settings" data-view="settings" aria-labelledby="settings-title" hidden>
+      <header class="view-head">
+        <div>
+          <h1 id="settings-title">Ayarlar</h1>
+          <p class="view-sub">Değişiklikler otomatik kaydedilir. <span class="save-state" id="settings-save-state" aria-live="polite"></span></p>
+        </div>
+      </header>
+
+      <div class="settings">
+        <section class="card settings-card extension-card" id="ext-card" aria-labelledby="ext-heading">
+          <div class="settings-card-head">
+            <span class="settings-icon accent"><svg class="i" aria-hidden="true"><use href="#i-puzzle"/></svg></span>
+            <div>
+              <h2 id="ext-heading">Tarayıcı uzantısı</h2>
+              <p>İndirmeleri yakalar, videoların üzerine MultiTool düğmesi ekler. <strong>Anahtar veya şifre gerekmez.</strong></p>
+            </div>
+            <span class="ext-version" id="ext-version"></span>
+          </div>
+
+          <ul class="ext-browsers" id="ext-browsers" aria-live="polite" aria-label="Tarayıcılar">
+            <li class="ext-browser" data-tone="muted"><span class="ext-dot" aria-hidden="true"></span><span class="ext-browser-name">Tarayıcılar denetleniyor…</span></li>
+          </ul>
+
+          <div class="ext-cta" id="ext-cta">
+            <button class="btn btn-primary btn-lg" type="button" id="ext-install">
+              <svg class="i" aria-hidden="true"><use href="#i-puzzle"/></svg><span id="ext-install-label">Uzantıyı tarayıcıya ekle</span>
+            </button>
+            <p class="hint" id="ext-cta-hint">Tek tık yeter: tarayıcı bundan sonra her açılışta uzantıyı kendiliğinden yükler. İzin penceresi ya da ek adım yok.</p>
+          </div>
+
+          <details class="ext-manual" id="ext-manual">
+            <summary><svg class="i" aria-hidden="true"><use href="#i-chevron"/></svg><span>Otomatik olmazsa elle kur</span></summary>
+            <div class="ext-manual-body">
+              <p class="ext-manual-lead" id="ext-manual-lead">Uzantı bu klasörde. Tarayıcıya bir kez göstermen yeterli:</p>
+              <div class="ext-folder-box">
+                <code class="ext-folder" id="ext-folder" title="Uzantı klasörü">…</code>
+                <button class="btn btn-secondary btn-sm" type="button" id="ext-copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Yolu kopyala</span></button>
+              </div>
+              <ol class="manual-steps" id="ext-steps"></ol>
+              <p class="hint ext-nokey"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Anahtar veya şifre gerekmez.</p>
+              <div class="ext-actions">
+                <button class="btn btn-ghost btn-sm" type="button" id="ext-open"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg><span>Uzantılar sayfasını aç</span></button>
+                <a class="btn btn-ghost btn-sm" id="ext-zip" href="/api/extension/download" download><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg><span>ZIP olarak indir</span></a>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="set-dl-heading">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></span>
+            <div><h2 id="set-dl-heading">İndirme</h2><p>Bağlantı sayısı, eşzamanlılık ve varsayılan medya seçimleri.</p></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-connections">Dosya başına bağlantı</label><p>Sunucu destekliyorsa dosya parçalara bölünüp paralel indirilir.</p></div>
+            <div class="range"><input type="range" id="set-connections" min="1" max="16" step="1"><output id="set-connections-out" for="set-connections">8</output></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-concurrent">Aynı anda indirme</label><p>Aynı anda çalışan en fazla indirme sayısı.</p></div>
+            <div class="range"><input type="range" id="set-concurrent" min="1" max="8" step="1"><output id="set-concurrent-out" for="set-concurrent">3</output></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-speed">Hız sınırı</label><p>Toplam hız, KB/sn. 0 = sınırsız.</p></div>
+            <div class="input-suffix"><input type="number" id="set-speed" min="0" max="10000000" step="64" inputmode="numeric"><span>KB/sn</span></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-folder">İndirme klasörü</label><p>Boş bırakılırsa sistemin İndirilenler klasörü kullanılır.</p></div>
+            <div class="setting-folder">
+              <input type="text" id="set-folder" class="setting-input" placeholder="İndirilenler (varsayılan)" spellcheck="false" autocomplete="off">
+              <button class="btn btn-secondary btn-sm" type="button" id="set-folder-pick"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span>Seç…</span></button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-ask-folder">İndirmeden önce nereye kaydedileceğini sor</label><p>Klasörü seçene kadar hiçbir şey indirilmez. Tarayıcıdan gelen indirmelerde de geçerlidir.</p></div>
+            <label class="switch"><input type="checkbox" id="set-ask-folder" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-sort">Kategorilere ayır</label><p>İndirilenler/MultiTool/&lt;Kategori&gt;/ klasörlerine kaydet.</p></div>
+            <label class="switch"><input type="checkbox" id="set-sort" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><span class="label" id="set-kind-label">Varsayılan medya türü</span><p>Video sayfalarından indirirken.</p></div>
+            <div class="segmented segmented-sm" id="set-kind" role="radiogroup" aria-labelledby="set-kind-label">
+              <button type="button" role="radio" data-value="video" aria-checked="true">Video</button>
+              <button type="button" role="radio" data-value="audio" aria-checked="false">Ses</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-video-format">Video biçimi</label></div>
+            <select id="set-video-format"></select>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-video-height">Video kalitesi</label><p>8K’ya kadar. Kaynakta yoksa en yakın düşük kalite seçilir.</p></div>
+            <select id="set-video-height"></select>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><span class="label">Ses</span><p>Her zaman özgün en iyi ses akışı indirilir; yeniden kodlama yapılmaz.</p></div>
+            <span class="setting-value"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>En iyi ses</span>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-save-transcript">Videolarla birlikte transkript kaydet</label><p>Kaynağın altyazısı .srt (zamanlı) ve .txt (düz metin) olarak videonun yanına kaydedilir.</p></div>
+            <label class="switch"><input type="checkbox" id="set-save-transcript" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-save-audio">Sesi ayrıca kaydet</label><p>Video indirilirken özgün ses de ayrı bir dosya olarak (M4A/Opus) kaydedilir; ek indirme gerekmez.</p></div>
+            <label class="switch"><input type="checkbox" id="set-save-audio" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-whisper">Altyazı yoksa Whisper ile yazıya dök</label><p>Altyazısı olmayan videoların sesi bu bilgisayarda yazıya dökülür (Transkriptler).</p></div>
+            <label class="switch"><input type="checkbox" id="set-whisper" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="set-win-heading">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="i" aria-hidden="true"><use href="#i-window"/></svg></span>
+            <div><h2 id="set-win-heading">İlerleme penceresi ve bildirimler</h2><p>IDM tarzı indirme penceresi, pano izleme ve virüs taraması.</p></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-progress-window">İndirme başlayınca ilerleme penceresi göster</label><p>Her yeni indirme için hız grafiği ve parça ayrıntılarının olduğu küçük bir pencere açılır.</p></div>
+            <label class="switch"><input type="checkbox" id="set-progress-window" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-close-window">Bitince pencereyi otomatik kapat</label><p>İndirme tamamlanınca ilerleme penceresi birkaç saniye sonra kendiliğinden kapanır.</p></div>
+            <label class="switch"><input type="checkbox" id="set-close-window" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-notify">Tamamlanınca bildirim</label><p>Bir indirme bitince masaüstü bildirimi gösterilir.</p></div>
+            <label class="switch"><input type="checkbox" id="set-notify" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-clipboard">Panodaki bağlantıları izle</label><p id="set-clipboard-note">Kopyaladığın indirilebilir bağlantılar için ekleme penceresi açılır.</p></div>
+            <label class="switch"><input type="checkbox" id="set-clipboard" role="switch" aria-describedby="set-clipboard-note"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-clamav">İndirilen dosyaları virüs için tara (ClamAV)</label><p id="set-clamav-note">Tamamlanan her dosya clamscan ile taranır; sonuç listede rozet olarak görünür.</p></div>
+            <label class="switch"><input type="checkbox" id="set-clamav" role="switch" aria-describedby="set-clamav-note"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="set-sched-heading">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span>
+            <div><h2 id="set-sched-heading">Zamanlayıcı</h2><p>Kuyruğu belirli saatlerde başlat ve durdur; hepsi bitince bildirim göster, uyut ya da kapat.</p></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><span class="label" id="set-sched-summary">Kapalı</span><p id="set-sched-detail">Bitince: Hiçbir şey</p></div>
+            <button class="btn btn-secondary btn-sm" type="button" id="set-sched-open"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span>Zamanlayıcıyı düzenle</span></button>
+          </div>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="set-cap-heading">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="i" aria-hidden="true"><use href="#i-browser"/></svg></span>
+            <div><h2 id="set-cap-heading">Tarayıcı yakalama</h2><p>Uzantı, tarayıcıdaki indirmeleri MultiTool’a devreder. Alt tuşuyla tıklananlar tarayıcıda kalır.</p></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-capture">İndirmeleri yakala</label></div>
+            <label class="switch"><input type="checkbox" id="set-capture" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-min-size">En küçük boyut</label><p>Bundan küçük dosyalar tarayıcıya bırakılır.</p></div>
+            <div class="input-suffix"><input type="number" id="set-min-size" min="0" max="100000" step="1" inputmode="numeric"><span>MB</span></div>
+          </div>
+          <div class="setting setting-stack">
+            <div class="setting-text"><label for="set-skip">Yakalanmayan uzantılar</label><p>Virgülle ayır, örn. html, php, json</p></div>
+            <input type="text" id="set-skip" spellcheck="false" autocomplete="off">
+          </div>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="set-tr-heading">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="i" aria-hidden="true"><use href="#i-wave"/></svg></span>
+            <div><h2 id="set-tr-heading">Transkripsiyon</h2><p>Yeni işlerde ve uzantıdan gönderilen kayıtlarda kullanılır.</p></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-model">Model</label><p id="set-model-note"></p></div>
+            <select id="set-model"></select>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-language">Konuşma dili</label></div>
+            <select id="set-language"></select>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-profile">Profil</label></div>
+            <select id="set-profile"></select>
+          </div>
+          <div class="setting setting-stack">
+            <div class="setting-text"><label for="set-hotwords">Özel terimler</label><p>Tanımaya yardımcı olur; otomatik düzeltme uygulanmaz.</p></div>
+            <textarea id="set-hotwords" rows="2" maxlength="2000"></textarea>
+          </div>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="set-ui-heading">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="i" aria-hidden="true"><use href="#i-palette"/></svg></span>
+            <div><h2 id="set-ui-heading">Görünüm</h2></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><span class="label" id="set-theme-label">Tema</span></div>
+            <div class="segmented segmented-sm" id="set-theme" role="radiogroup" aria-labelledby="set-theme-label">
+              <button type="button" role="radio" data-value="dark" aria-checked="true"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg>Koyu</button>
+              <button type="button" role="radio" data-value="light" aria-checked="false"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>Açık</button>
+            </div>
+          </div>
+        </section>
+
+        <p class="about">MultiTool <span id="about-version">3.0.0</span> · faster-whisper, FFmpeg ve yt-dlp ile çalışır. Kayıtların ve metinlerin bilgisayarında kalır. Otomatik transkripsiyon hatasız değildir; önemli bölümleri kayıttan kontrol et.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- İndirme seçenekleri -->
+<dialog class="modal modal-download" id="download-dialog" aria-labelledby="dd-title">
+  <form method="dialog" class="modal-box" id="dd-form" novalidate>
+    <header class="modal-head">
+      <div class="modal-head-text">
+        <h2 id="dd-title">İndirme seçenekleri</h2>
+        <p class="modal-sub" id="dd-sub"></p>
+      </div>
+      <button class="icon-btn" type="button" id="dd-close" aria-label="Kapat"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+
+    <div class="modal-body">
+      <div class="dd-loading" id="dd-loading">
+        <span class="spinner" aria-hidden="true"></span>
+        <p id="dd-loading-text">Bağlantı inceleniyor…</p>
+        <p class="muted small" id="dd-loading-hint">Kaliteler okunuyor; pencere donmaz, istersen kapatabilirsin.</p>
+      </div>
+
+      <div class="dd-error" id="dd-error" hidden>
+        <svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>
+        <div>
+          <strong>Bağlantı incelenemedi</strong>
+          <p id="dd-error-text"></p>
+        </div>
+      </div>
+
+      <div id="dd-direct" hidden>
+        <div class="dd-file">
+          <span class="file-icon" id="dd-direct-icon" data-category="other"><svg class="i" aria-hidden="true"><use href="#i-other"/></svg></span>
+          <div class="dd-file-text">
+            <label class="field">
+              <span class="field-label">Dosya adı</span>
+              <input id="dd-filename" type="text" spellcheck="false" maxlength="250">
+            </label>
+          </div>
+        </div>
+        <p class="dd-size">Boyut: <strong id="dd-size">—</strong></p>
+      </div>
+
+      <div id="dd-media" hidden>
+        <div class="dd-playlist" id="dd-playlist" hidden>
+          <svg class="i" aria-hidden="true"><use href="#i-layers"/></svg>
+          <span>Bu video bir oynatma listesinde. Listenin tamamını da indirebilirsin.</span>
+          <button class="btn btn-secondary btn-sm" type="button" id="dd-playlist-open">Tüm listeyi aç</button>
+        </div>
+        <div class="dd-hero" id="dd-hero" hidden>
+          <img class="dd-thumb" id="dd-thumb" alt="" loading="lazy" referrerpolicy="no-referrer">
+          <div class="dd-hero-text">
+            <strong id="dd-hero-title"></strong>
+            <small id="dd-hero-meta"></small>
+          </div>
+        </div>
+        <div class="dd-media-top">
+          <div class="segmented" id="dd-kind" role="radiogroup" aria-label="İndirme türü">
+            <button type="button" role="radio" data-value="video" aria-checked="true"><svg class="i" aria-hidden="true"><use href="#i-video"/></svg>Video</button>
+            <button type="button" role="radio" data-value="audio" aria-checked="false"><svg class="i" aria-hidden="true"><use href="#i-audio"/></svg>Ses</button>
+            <button type="button" role="radio" data-value="transcript" aria-checked="false"><svg class="i" aria-hidden="true"><use href="#i-transcript"/></svg>Transkript</button>
+          </div>
+          <label class="field field-inline" id="dd-format-field">
+            <span class="field-label">Kapsayıcı</span>
+            <select id="dd-format"></select>
+          </label>
+        </div>
+        <fieldset class="quality" id="dd-video">
+          <legend class="field-label">Kalite <span class="optional" id="dd-quality-count"></span></legend>
+          <div class="quality-list" id="dd-quality" role="radiogroup" aria-label="Video kalitesi"></div>
+        </fieldset>
+        <div class="audio-card" id="dd-audio" hidden>
+          <span class="audio-card-icon"><svg class="i" aria-hidden="true"><use href="#i-headphones"/></svg></span>
+          <div class="audio-card-text">
+            <strong>En iyi ses — özgün kalite, dönüştürme yok</strong>
+            <small id="dd-audio-detail">Kaynaktaki en yüksek kaliteli ses akışı olduğu gibi kaydedilir.</small>
+          </div>
+          <svg class="i audio-card-check" aria-hidden="true"><use href="#i-check"/></svg>
+        </div>
+        <div class="audio-card" id="dd-transcript-card" hidden>
+          <span class="audio-card-icon"><svg class="i" aria-hidden="true"><use href="#i-transcript"/></svg></span>
+          <div class="audio-card-text">
+            <strong>Yalnızca transkript — video/ses indirilmez</strong>
+            <small id="dd-transcript-detail">Kaynağın altyazısı .srt (zamanlı) ve .txt (düz metin) olarak kaydedilir.</small>
+          </div>
+          <svg class="i audio-card-check" aria-hidden="true"><use href="#i-check"/></svg>
+        </div>
+        <p class="hint" id="dd-note"></p>
+        <fieldset class="dd-extras" id="dd-extras">
+          <legend class="field-label">Ayrıca kaydet</legend>
+          <div class="dd-extras-grid">
+            <label class="check check-card" id="dd-subs-card">
+              <input type="checkbox" id="dd-subs">
+              <span><strong>Transkript</strong><small id="dd-subs-note">Altyazı .srt + .txt</small></span>
+            </label>
+            <label class="check check-card" id="dd-also-audio-card">
+              <input type="checkbox" id="dd-also-audio">
+              <span><strong>Sesi ayrıca</strong><small>Özgün ses ayrı dosya (dönüştürme yok)</small></span>
+            </label>
+          </div>
+          <label class="check check-inline" id="dd-whisper-row">
+            <input type="checkbox" id="dd-whisper">
+            <span>Altyazı yoksa Whisper ile yazıya dök <small class="muted">(bu bilgisayarda, Transkriptler’e eklenir)</small></span>
+          </label>
+        </fieldset>
+      </div>
+
+      <div class="folder-row" id="dd-folder-row" hidden>
+        <span class="folder-row-icon"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span>
+        <div class="folder-row-text">
+          <span class="field-label">Kaydedilecek yer</span>
+          <span class="folder-path" id="dd-folder-path" title=""></span>
+          <input class="folder-input" id="dd-folder-input" type="text" spellcheck="false" autocomplete="off" placeholder="/home/kullanici/İndirilenler" hidden>
+        </div>
+        <button class="btn btn-secondary btn-sm" type="button" id="dd-folder-change"><span>Değiştir…</span></button>
+      </div>
+
+      <details class="dd-advanced" id="dd-advanced" hidden>
+        <summary><svg class="i" aria-hidden="true"><use href="#i-chevron"/></svg><span>Gelişmiş</span><small class="dd-adv-summary" id="dd-adv-summary"></small></summary>
+        <div class="dd-advanced-body">
+          <label class="field" id="dd-name-field">
+            <span class="field-label">Dosya adı <span class="optional">boş bırakılırsa sayfa başlığı</span></span>
+            <input id="dd-media-name" type="text" spellcheck="false" maxlength="250" autocomplete="off">
+          </label>
+          <div class="field-row">
+            <div class="field">
+              <label class="field-label" for="dd-connections">Bağlantı sayısı</label>
+              <div class="range"><input type="range" id="dd-connections" min="1" max="16" step="1" value="8"><output id="dd-connections-out" for="dd-connections">8</output></div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="dd-limit">Hız sınırı <span class="optional">0 = sınırsız</span></label>
+              <div class="input-suffix input-suffix-block"><input type="number" id="dd-limit" min="0" max="10000000" step="64" inputmode="numeric" placeholder="0"><span>KB/sn</span></div>
+            </div>
+          </div>
+          <fieldset class="dd-auth">
+            <legend class="field-label"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Kimlik doğrulama <span class="optional">sunucu isterse</span></legend>
+            <div class="field-row">
+              <label class="field"><span class="field-label">Kullanıcı adı</span><input id="dd-user" type="text" autocomplete="off" spellcheck="false" maxlength="256"></label>
+              <label class="field"><span class="field-label">Parola</span><input id="dd-pass" type="password" autocomplete="new-password" maxlength="256"></label>
+            </div>
+            <p class="hint">Yalnızca bu indirme için kullanılır; listede ve dışa aktarmada gösterilmez.</p>
+          </fieldset>
+        </div>
+      </details>
+    </div>
+
+    <footer class="modal-foot">
+      <button class="btn btn-ghost" type="button" id="dd-cancel">Vazgeç</button>
+      <span class="modal-foot-spacer"></span>
+      <button class="btn btn-secondary" type="button" id="dd-queue" title="Kuyruğa ekle; zamanlayıcı ya da “Kuyruğu başlat” ile iner"><svg class="i" aria-hidden="true"><use href="#i-queue"/></svg><span>Kuyruğa ekle</span></button>
+      <button class="btn btn-primary" type="submit" id="dd-submit" disabled><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span id="dd-submit-label">Şimdi indir</span></button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Oynatma listesi / kanal: tüm videolar, ses ve transkript -->
+<dialog class="modal modal-list" id="list-dialog" aria-labelledby="ld-title">
+  <form method="dialog" class="modal-box" id="ld-form" novalidate>
+    <header class="modal-head">
+      <div class="modal-head-text">
+        <h2 id="ld-title">Oynatma listesi</h2>
+        <p class="modal-sub" id="ld-sub"></p>
+      </div>
+      <button class="icon-btn" type="button" id="ld-close" aria-label="Kapat"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+
+    <div class="modal-body">
+      <div class="segmented segmented-sm" id="ld-tabs" role="radiogroup" aria-label="Kanal bölümü" hidden>
+        <button type="button" role="radio" data-value="all" aria-checked="true">Tümü</button>
+        <button type="button" role="radio" data-value="videos" aria-checked="false">Videolar</button>
+        <button type="button" role="radio" data-value="shorts" aria-checked="false">Shorts</button>
+        <button type="button" role="radio" data-value="streams" aria-checked="false">Canlı yayınlar</button>
+      </div>
+
+      <div class="dd-loading" id="ld-loading">
+        <span class="spinner" aria-hidden="true"></span>
+        <p id="ld-loading-text">Liste okunuyor…</p>
+        <p class="muted small">Binlerce videolu kanallarda bu bir dakika kadar sürebilir.</p>
+      </div>
+
+      <div class="dd-error" id="ld-error" hidden>
+        <svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>
+        <div>
+          <strong>Liste okunamadı</strong>
+          <p id="ld-error-text"></p>
+        </div>
+      </div>
+
+      <div class="ld-content" id="ld-content" hidden>
+        <div class="ld-toolbar">
+          <label class="check"><input type="checkbox" id="ld-all" checked><span>Tümünü seç</span></label>
+          <span class="ld-count" id="ld-count" aria-live="polite"></span>
+          <label class="search">
+            <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+            <span class="sr-only">Listede ara</span>
+            <input id="ld-search" type="search" placeholder="Listede ara…">
+          </label>
+        </div>
+        <ul class="ld-list" id="ld-list" role="list" aria-label="Videolar"></ul>
+
+        <fieldset class="ld-outputs">
+          <legend class="field-label">Her video için kaydet</legend>
+          <div class="ld-outputs-grid">
+            <label class="check check-card"><input type="checkbox" id="ld-video" checked><span><strong>Video</strong><small>Seçtiğin kalitede</small></span></label>
+            <label class="check check-card"><input type="checkbox" id="ld-audio"><span><strong>Ses</strong><small>En iyi özgün ses</small></span></label>
+            <label class="check check-card"><input type="checkbox" id="ld-transcript"><span><strong>Transkript</strong><small>Altyazı .srt + .txt</small></span></label>
+          </div>
+          <div class="field-row" id="ld-video-options">
+            <label class="field"><span class="field-label">Kalite</span><select id="ld-quality"></select></label>
+            <label class="field"><span class="field-label">Kapsayıcı</span><select id="ld-format"></select></label>
+          </div>
+          <label class="check" id="ld-whisper-row"><input type="checkbox" id="ld-whisper"><span>Altyazı yoksa Whisper ile yazıya dök <small class="muted">(bu bilgisayarda; uzun listelerde saatler sürebilir)</small></span></label>
+          <p class="hint" id="ld-summary"></p>
+        </fieldset>
+
+        <div class="folder-row" id="ld-folder-row">
+          <span class="folder-row-icon"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span>
+          <div class="folder-row-text">
+            <span class="field-label">Kaydedilecek yer</span>
+            <span class="folder-path" id="ld-folder-path" title=""></span>
+            <input class="folder-input" id="ld-folder-input" type="text" spellcheck="false" autocomplete="off" placeholder="/home/kullanici/İndirilenler" hidden>
+          </div>
+          <button class="btn btn-secondary btn-sm" type="button" id="ld-folder-change"><span>Değiştir…</span></button>
+        </div>
+        <div class="ld-folder-options">
+          <label class="check"><input type="checkbox" id="ld-subfolder" checked><span>Liste adıyla alt klasör aç</span></label>
+          <label class="check"><input type="checkbox" id="ld-numbered" checked><span>Dosya adlarına sıra numarası ekle</span></label>
+        </div>
+      </div>
+    </div>
+
+    <footer class="modal-foot">
+      <button class="btn btn-ghost" type="button" id="ld-cancel">Vazgeç</button>
+      <span class="modal-foot-spacer"></span>
+      <button class="btn btn-secondary" type="button" id="ld-queue" disabled title="Kuyruğa ekle; “Kuyruğu başlat” ya da zamanlayıcı ile iner"><svg class="i" aria-hidden="true"><use href="#i-queue"/></svg><span>Kuyruğa ekle</span></button>
+      <button class="btn btn-primary" type="submit" id="ld-submit" disabled><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span id="ld-submit-label">İndir</span></button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Toplu ekle -->
+<dialog class="modal modal-batch" id="batch-dialog" aria-labelledby="batch-title">
+  <form method="dialog" class="modal-box" id="batch-form" novalidate>
+    <header class="modal-head">
+      <div class="modal-head-text">
+        <h2 id="batch-title">Toplu ekle</h2>
+        <p class="modal-sub">Bir desenden ya da bağlantı listesinden birden çok indirme oluştur.</p>
+      </div>
+      <button class="icon-btn" type="button" id="batch-close" aria-label="Kapat"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="modal-body">
+      <label class="field">
+        <span class="field-label">Desen veya bağlantılar</span>
+        <textarea id="batch-input" rows="3" spellcheck="false" aria-describedby="batch-help" placeholder="https://site.com/galeri/resim[001-120].jpg&#10;ya da her satıra bir bağlantı"></textarea>
+      </label>
+      <p class="hint" id="batch-help"><code>[1-20]</code>, sıfır dolgulu <code>[01-20]</code> ve <code>[a-z]</code> desteklenir; birden çok küme kullanılabilir. En çok 1000 bağlantı.</p>
+      <div class="batch-actions">
+        <button class="btn btn-secondary btn-sm" type="button" id="batch-preview"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Önizle</span></button>
+        <span class="hint" id="batch-status" aria-live="polite"></span>
+      </div>
+      <div class="batch-result" id="batch-result" hidden>
+        <div class="batch-head">
+          <label class="check"><input type="checkbox" id="batch-all"><span>Tümünü seç</span></label>
+          <span class="count-pill" id="batch-count">0 / 0 seçili</span>
+        </div>
+        <ul class="batch-list" id="batch-list" aria-label="Bulunan bağlantılar"></ul>
+      </div>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn btn-ghost" type="button" id="batch-cancel">Vazgeç</button>
+      <span class="modal-foot-spacer"></span>
+      <button class="btn btn-secondary" type="button" id="batch-queue" disabled><svg class="i" aria-hidden="true"><use href="#i-queue"/></svg><span>Kuyruğa ekle</span></button>
+      <button class="btn btn-primary" type="submit" id="batch-start" disabled><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Şimdi indir</span></button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Zamanlayıcı -->
+<dialog class="modal modal-sched" id="sched-dialog" aria-labelledby="sched-title">
+  <form method="dialog" class="modal-box" id="sched-form" novalidate>
+    <header class="modal-head">
+      <div class="modal-head-text">
+        <h2 id="sched-title">Zamanlayıcı</h2>
+        <p class="modal-sub">Kuyruktaki indirmeleri belirli saatlerde başlat ve durdur.</p>
+      </div>
+      <button class="icon-btn" type="button" id="sched-close" aria-label="Kapat"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="modal-body">
+      <div class="sched-switch">
+        <div class="setting-text"><label for="sched-enabled">Zamanlayıcıyı etkinleştir</label><p>Başlama saatinde kuyruk başlar, durdurma saatinde durur.</p></div>
+        <label class="switch"><input type="checkbox" id="sched-enabled" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+      </div>
+      <div class="sched-body" id="sched-body">
+        <div class="field-row">
+          <label class="field"><span class="field-label">Başlama saati</span><input type="time" id="sched-start" step="60"></label>
+          <label class="field"><span class="field-label">Durdurma saati <span class="optional">isteğe bağlı</span></span><input type="time" id="sched-stop" step="60"></label>
+        </div>
+        <fieldset class="sched-days">
+          <legend class="field-label">Günler</legend>
+          <div class="day-chips" id="sched-days" role="group" aria-label="Günler"></div>
+          <div class="day-presets">
+            <button class="link-btn" type="button" data-days="0,1,2,3,4,5,6">Her gün</button>
+            <button class="link-btn" type="button" data-days="0,1,2,3,4">Hafta içi</button>
+            <button class="link-btn" type="button" data-days="5,6">Hafta sonu</button>
+          </div>
+        </fieldset>
+      </div>
+      <p class="sched-next" id="sched-next" aria-live="polite" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span id="sched-next-text"></span></p>
+      <div class="sched-after">
+        <label class="field">
+          <span class="field-label">Bitince</span>
+          <select id="sched-after"></select>
+        </label>
+        <p class="hint">Tüm etkin indirmeler bittiğinde uygulanır; zamanlayıcı kapalı olsa da geçerlidir.</p>
+        <p class="sched-warning" id="sched-warning" hidden><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg><span>İndirmeler bitince 60 sn geri sayım başlar ve bu sürede iptal edebilirsin. Açık uygulamalardaki kaydedilmemiş işlerin kaybolabilir.</span></p>
+      </div>
+      <p class="form-error" id="sched-error" role="alert" hidden></p>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn btn-ghost" type="button" id="sched-cancel">Vazgeç</button>
+      <button class="btn btn-primary" type="submit" id="sched-save"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Kaydet</span></button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Sağlama değeri -->
+<dialog class="modal modal-checksum" id="checksum-dialog" aria-labelledby="ck-title">
+  <form method="dialog" class="modal-box" id="ck-form" novalidate>
+    <header class="modal-head">
+      <div class="modal-head-text">
+        <h2 id="ck-title">Sağlama değeri</h2>
+        <p class="modal-sub" id="ck-file"></p>
+      </div>
+      <button class="icon-btn" type="button" id="ck-close" aria-label="Kapat"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="modal-body">
+      <div id="ck-choose">
+        <span class="field-label" id="ck-algo-legend">Algoritma</span>
+        <div class="segmented ck-algos" id="ck-algo" role="radiogroup" aria-labelledby="ck-algo-legend">
+          <button type="button" role="radio" data-value="md5" aria-checked="false">MD5</button>
+          <button type="button" role="radio" data-value="sha1" aria-checked="false">SHA-1</button>
+          <button type="button" role="radio" data-value="sha256" aria-checked="true">SHA-256</button>
+        </div>
+        <p class="hint">Dosyanın bozulmadığını ya da değiştirilmediğini, sitede yayımlanan değerle karşılaştırarak doğrula.</p>
+      </div>
+      <div class="ck-running" id="ck-running" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <p id="ck-running-text">Hesaplanıyor…</p>
+        <p class="muted small">Büyük dosyalarda biraz sürebilir; pencereyi kapatabilirsin, bitince haber verilir.</p>
+      </div>
+      <div class="ck-result" id="ck-result" hidden>
+        <span class="field-label" id="ck-value-label">SHA-256</span>
+        <div class="ck-value-box">
+          <code class="ck-value" id="ck-value" aria-labelledby="ck-value-label"></code>
+          <button class="btn btn-secondary btn-sm" type="button" id="ck-copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Kopyala</span></button>
+        </div>
+        <label class="field">
+          <span class="field-label">Karşılaştır <span class="optional">sitedeki değeri yapıştır</span></span>
+          <input id="ck-compare" type="text" spellcheck="false" autocomplete="off" aria-describedby="ck-match">
+        </label>
+        <p class="ck-match" id="ck-match" aria-live="polite" hidden></p>
+      </div>
+      <p class="form-error" id="ck-error" role="alert" hidden></p>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn btn-ghost" type="button" id="ck-other" hidden>Başka algoritma</button>
+      <span class="modal-foot-spacer"></span>
+      <button class="btn btn-ghost" type="button" id="ck-dismiss">Kapat</button>
+      <button class="btn btn-primary" type="submit" id="ck-start"><svg class="i" aria-hidden="true"><use href="#i-hash"/></svg><span>Hesapla</span></button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Onay -->
+<dialog class="modal modal-sm" id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog" class="modal-box">
+    <div class="modal-body">
+      <h2 id="confirm-title">Emin misin?</h2>
+      <p id="confirm-message"></p>
+      <label class="check" id="confirm-check-row" hidden><input type="checkbox" id="confirm-check"><span id="confirm-check-label"></span></label>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn btn-ghost" value="cancel" id="confirm-cancel">Vazgeç</button>
+      <button class="btn btn-primary" value="ok" id="confirm-ok">Tamam</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Metin girişi -->
+<dialog class="modal modal-sm" id="prompt-dialog" aria-labelledby="prompt-title">
+  <form method="dialog" class="modal-box" id="prompt-form">
+    <div class="modal-body">
+      <h2 id="prompt-title">Adını düzenle</h2>
+      <p id="prompt-message" hidden></p>
+      <label class="field">
+        <span class="field-label" id="prompt-label">Ad</span>
+        <span class="prompt-field" id="prompt-field"><input id="prompt-input" type="text" autocomplete="off" spellcheck="false"><span class="prompt-suffix" id="prompt-suffix" hidden></span></span>
+      </label>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn btn-ghost" value="cancel" formnovalidate>Vazgeç</button>
+      <button class="btn btn-primary" value="ok" id="prompt-ok">Kaydet</button>
+    </footer>
+  </form>
+</dialog>
+</body>
+</html>

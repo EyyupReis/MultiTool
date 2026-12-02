@@ -1,0 +1,105 @@
+# Değişiklikler
+
+## MultiTool 3.3.0 — 2 Aralık 2026
+
+- **Kalite düzeltmeleri:** MP4 seçiliyken yalnız VP9 4K'sı olan video artık 1080p'ye düşmez (önce çözünürlük, sonra kap).
+  Önbellekteki eski seçimin tek parça biçimin yerine geçmesi (360p isteyince 4K inmesi) giderildi. Kalite kısa kenardır:
+  dikey 1080×1920 = 1080p. Sessiz videolar da iner.
+- **Önce klasör:** toplu ekleme, uzantı toplayıcısı, içe aktarma ve kuyruğa ekleme de klasör sorar; toplu işte tek seçim
+  hepsine uygulanır. Devam et / yeniden dene / adres yenile klasör seçimini atlayamaz.
+- **Hız:** yt-dlp oturumu yeniden kullanılır, en çok 4 sayfa birlikte okunur, sıradaki videolar önceden incelenir,
+  transkriptler ayrı şeritte (4) çalışır.
+- **Altyazı** görüntü ve sesle aynı anda iner ve videoya gömülür (.srt + .txt ayrıca kalır); yt-dlp yedek yolunda da alınır.
+- **429 ("çok sık istek"):** sayfa ve altyazı istekleri seyreltilir, beklenip yeniden denenir; Whisper'a boşuna iş gitmez.
+- **Liste / kanal:** "Tümü" sekmesi (video + Shorts + canlı), yüklenmesi süren listede "indir" tamamını bekler, uzun liste
+  parça parça çizilir, tüm listeyi duraklat / sürdür / iptal et.
+- Aynı videonun görüntüsü, sesi ve transkripti ayrı indirme sayılır; `youtu.be` ile `watch?v=` aynı videodur.
+- İndirmeden önce disk alanı denetlenir.
+
+## MultiTool 3.2.0 — 1 Aralık 2026
+
+- **YouTube 8K'ya kadar, çok daha hızlı:** görüntü ve ses akışları aynı anda, her biri çok
+  bağlantıyla (10 MB'lık parçalar) indirilip yeniden kodlamadan birleştirilir. Ölçüm: tek
+  bağlantı ~5 MB/sn → paralel 25–47 MB/sn (hattın izin verdiği kadar). Gerçek 8K (AV1
+  7680×4320 60fps, 1,7 GB) indirildi.
+- **Kalite algılama hızlandı ve donmuyor:** bilinen sitelerde gereksiz kontrol atlanır,
+  sayfa bilgisi önbelleğe alınır (ikinci açılış anında), bağlantı yapıştırılır yapıştırılmaz
+  arka planda okunmaya başlar, beklerken saniye sayacı görünür.
+- **Önce klasör, sonra indirme:** klasör seçilene kadar hiçbir şey indirilmez. Tarayıcıdan
+  gelen indirmelerde tarayıcının "Farklı kaydet" penceresi açılmaz; MultiTool yerel klasör
+  seçiciyi (KDE/GNOME/Windows/macOS) açar, seçtiğin an indirme başlar. Ayarlardan kapatılabilir.
+- **Transkript ve ses:** her video için kaynağın altyazısından .srt + .txt (saniyeler içinde);
+  altyazı yoksa isteğe bağlı Whisper. Sesi ayrıca kaydetme. Yalnızca transkript alma.
+- **Oynatma listesi ve kanal:** tüm videolar seçilen kalitede video / ses / transkript olarak;
+  liste adıyla alt klasör ve sıra numarası. 182 videoluk liste 2,9 sn'de, 455 videoluk kanal
+  4,5 sn'de listelenir.
+- Arayüz: yeni indirme penceresi (küçük resim, Video/Ses/Transkript, ek çıktılar, klasör
+  satırı), liste/kanal penceresi, mini pencerede "Nereye kaydedilsin?", satırlarda liste ve
+  ek dosya rozetleri; v3.1'den kalan stilsiz bileşenler (toplu ekle, zamanlayıcı, sağlama,
+  güç bandı, sürükle-bırak, rozetler) tamamlandı; arayüz dosyaları önbellekte bayatlamaz.
+- Uzantı: videonun üstündeki MT düğmesi basılı tutup sürüklenebilir; bırakılan yer o sitede hatırlanır
+  (sağ tık: varsayılan yer). YouTube önizlemelerinde düğme sol üstte durur, ses/altyazı düğmeleri açık kalır.
+- Büyük kanallarda liste ilk 300 videoyla ~3 sn'de açılır, gerisi arkada yüklenir.
+- Düzeltmeler: silmede klasörün geride kalması, "1.000 MB" biçimi, MP4'te HLS yerine
+  doğrudan akış tercihi.
+
+# Sürüm geçmişi
+
+## MultiTool 3.0.0 — 25 Kasım 2026
+
+- **Anahtarsız uzantı:** eşleştirme anahtarı, token veya şifre yok. Uzantı
+  "Paketlenmemiş öğe yükle" ile eklenir ve hemen çalışır; güven, uzantının sabit kimliğine
+  dayanır, web sayfaları uygulamaya erişemez.
+- **Son ayarlar uzantıda:** uygulamada en son seçilen model, dil, profil ve terimler
+  saklanır; uzantıdaki "Yazıya dönüştür" bu ayarları kullanır.
+- **IDM benzeri indirme yöneticisi:** çok bağlantılı bölümlü indirme, dinamik parça bölme,
+  duraklat/devam/iptal, uygulama yeniden açılınca kaldığı yerden devam, hız sınırı.
+- **Tarayıcı indirmelerini devralma:** uzantı indirmeleri çerez ve oturum bilgisiyle
+  MultiTool'a aktarır; başarısız olursa indirme tarayıcıda sürer.
+- Sayfa ve akışlarda gerçek kalite listesiyle tür/biçim/kalite seçerek indirme.
+- **Yeni arayüz ve simge:** mor-camgöbeği degrade, indirme oku + ses dalgası.
+- **Modüler mimari:** arka uç `app/api`, `app/downloads` gibi modüllere ayrıldı;
+  sözleşme `docs/ARCHITECTURE.md` içinde.
+- Kurucu: vekil sunucu (HTTPS_PROXY) desteği, ağ yoksa mevcut ortamla devam, isteğe bağlı
+  uzantı testleri, PNG simge boyutları; eski 2.0.0 paketleri masaüstünden temizlenir.
+
+## MultiTool 2.0.0 — 3 Kasım 2026
+
+- MT adı, sade arayüz ve yeni MT simgesi.
+- Varsayılan ses önceliği, özgün akışı koruma ve açık çıktı biçimleri.
+- Kaynaktan gerçek kalite listesi, eşzamanlı parçalı indirme ve aria2 entegrasyonu.
+- Varsayılan etkin otomatik medya uzantısı; medya üzerinde Gönder / İndir.
+- Sabit kimlikli yerel köprüyle uygulamayı açma ve otomatik eşleştirme.
+- İndirilenler klasörüne kaydetme, kaynak kopyasını koruma.
+- Windows kurucu/başlatıcı ve Arch güncelleme; mevcut kayıt/model verileri korunur.
+
+## 1.1.2 — 3 Kasım 2026
+
+- PyAV 19 ile faster-whisper ses okuma API uyumsuzluğu giderildi: FFmpeg ile hazırlanan PCM ses doğrudan modele verilir.
+- Gerçek Medium modeliyle kısa ders örneğinde işleme doğrulandı.
+- Üst çubukta Chrome / Brave / Brave Origin eklenti kurulum yardımcısı ve eklenti ZIP indirme.
+- Eklentide doğrudan medya için tarayıcıyla indirme; parçalı akışlar ve transkripsiyon için ana programa aktarma.
+
+## 1.1.1 — 3 Kasım 2026
+
+- Model indirmesinde görünmeyen %25 beklemesi yerine gerçek boyut/yüzde/hız/kalan süre paneli.
+- Model dosyaları için doğrudan HTTPS, kaldığı bayttan devam ve bütünlük doğrulaması.
+- Bağlantı kesilmesi ve geçici sunucu hatalarında açık durum ve otomatik yeniden deneme.
+- Medya indirmelerinde hız/süre bilgisi ve desteklenen kaynaklarda devam.
+- Kaydı yeniden indirmeden başarısız/iptal edilmiş işi tekrar başlatma.
+- Kuyrukta iptal edilip tekrar başlatılan işin iki kez çalışması düzeltildi.
+
+## 1.1.0 — 2 Kasım 2026
+
+- Kalıcı tema tercihi ve varsayılan karanlık tasarım.
+- Kütüphanede üç nokta menüsü, yeniden adlandırma ve silme.
+- URL'den ses/video indirme; yalnızca indir veya transkripsiyonla birlikte indir.
+- UBYS iç adres çözümleme ve BigBlueButton medya alternatifleri.
+- Brave Origin dahil genişletilmiş tarayıcı/profil seçenekleri.
+- Kullanıcı başlatmalı Chromium medya keşif eklentisi ve anahtarla yerel eşleştirme.
+- Kilitli bağımlılıklarla güncelleme, temiz kurulum ve kurulum hatasında ortam geri alma.
+- Eski sunucu sürümünü yeni sürüm çalışıyor diye kabul etmeyen başlatıcı.
+
+## 1.0.0
+
+İlk yerel transkripsiyon arayüzü, dosya/URL işleri, zaman damgalı düzenleyici, kütüphane ve dışa aktarma.

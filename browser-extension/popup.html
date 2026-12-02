@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MultiTool</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img class="brand-icon" src="icon.svg" width="32" height="32" alt="" />
+      <div class="brand">
+        <strong>MultiTool</strong>
+        <span id="version">v3.1.0</span>
+      </div>
+      <span id="status" class="status checking" role="status" aria-live="polite">
+        <i class="dot" aria-hidden="true"></i><span id="status-text">Kontrol ediliyor…</span>
+      </span>
+    </header>
+
+    <section id="offline" class="card notice" hidden>
+      <div class="notice-text">
+        <strong>MultiTool kapalı</strong>
+        <span>İndirme ve yazıya dönüştürme için uygulamayı başlatın.</span>
+      </div>
+      <button id="launch" class="btn primary" type="button">Başlat</button>
+      <p id="launch-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section class="card toggles" aria-label="Ayarlar">
+      <label class="toggle">
+        <span class="toggle-text">
+          <strong>Medya üzerinde MT düğmesi</strong>
+          <small>Videoların köşesinde indirme ve yazıya dönüştürme</small>
+        </span>
+        <input id="overlay" type="checkbox" role="switch" checked />
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <label class="toggle">
+        <span class="toggle-text">
+          <strong>Tarayıcı indirmelerini devral</strong>
+          <small id="capture-hint">İndirmeler MultiTool ile bölünerek hızlanır</small>
+        </span>
+        <input id="capture" type="checkbox" role="switch" disabled />
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+    </section>
+
+    <section id="queue" class="card queue" aria-label="Kuyruk" hidden>
+      <div class="queue-row">
+        <div class="queue-text">
+          <strong id="queue-text">Kuyruk boş</strong>
+          <small id="stats"></small>
+        </div>
+        <div class="queue-buttons">
+          <button id="queue-start" class="btn small" type="button" title="Kuyruktaki indirmeleri başlat">Kuyruğu başlat</button>
+          <button id="queue-stop" class="btn small" type="button" title="Kuyruktaki indirmeleri durdur">Kuyruğu durdur</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="downloads" aria-labelledby="downloads-title">
+      <h2 id="downloads-title">Son indirmeler</h2>
+      <ul id="list" class="list"></ul>
+      <p id="empty" class="empty" hidden>Henüz indirme yok.</p>
+    </section>
+
+    <footer>
+      <div class="footer-buttons">
+        <button id="grab" class="btn" type="button" title="Sayfadaki tüm bağlantıları indir" aria-label="Sayfadaki tüm bağlantıları indir">Tüm bağlantıları indir</button>
+        <button id="open-app" class="btn primary" type="button">Uygulamayı aç</button>
+      </div>
+      <p id="footer-error" class="error" role="alert" hidden></p>
+      <p class="tip">İpucu: Alt tuşuyla tıklanan bağlantılar tarayıcıyla iner.</p>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

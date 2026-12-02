@@ -1,0 +1,555 @@
+"""Fast page / stream metadata: cached yt-dlp extraction, format selection and lists.
+
+Why this exists (speed):
+
+* ``POST /api/media/probe`` used to spend ~1 s on a HEAD request even for YouTube
+  pages and ~3.5 s in yt-dlp. Known media sites now skip the direct-file check, the
+  yt-dlp import and extractor tables are warmed at start-up, and concurrent probes of the
+  same video share one extraction.
+* The extracted info (with signed stream URLs) is cached for ``CACHE_TTL`` seconds, so
+  the download that follows the quality dialog starts instantly instead of extracting
+  the page a second time. Format selection on cached info runs offline
+  (:func:`select_formats`).
+* Playlists and channels are listed with flat extraction (:func:`list_entries`): only
+  ids / titles / durations, ~100 entries per request.
+"""
+from __future__ import annotations
+
+from collections import deque
+import copy
+import logging
+import re
+import threading
+import time
+from typing import Any
+from urllib.parse import parse_qs, urlsplit, urlunsplit
+
+from .. import network
+
+CACHE_TTL = 25 * 60          # signed googlevideo URLs live ~6 h; keep a safe margin
+LIST_TTL = 10 * 60
+MAX_CACHE = 64
+MAX_LIST = 10000
+YOUTUBE_HOSTS = ('youtube.com', 'youtu.be', 'youtube-nocookie.com', 'music.youtube.com')
+VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}\Z')
+CHANNEL_PATH = re.compile(r'^/(@[^/]+|channel/[^/]+|c/[^/]+|user/[^/]+)(/(videos|shorts|streams|live|featured|playlists|releases|podcasts))?/?$')
+CHANNEL_TABS = ('videos', 'shorts', 'streams')
+# A channel's uploads as playlists: 100 entries per page instead of ~30 on the channel tab.
+# ``all`` is the plain uploads playlist: videos, Shorts and past streams together.
+UPLOAD_PREFIXES = {'videos': 'UULF', 'shorts': 'UUSH', 'streams': 'UULV', 'all': 'UU'}
+# Reading pages: a warm yt-dlp session keeps connections and the solved player script
+# (≈ 4.9 s → 2.8 s per video); a few pages may be read at once, never a flood.
+EXTRACT_PARALLEL = 4
+SESSION_TTL = 20 * 60
+SESSION_USES = 60
+RATE_LIMIT_PAUSE = 90.0
+CHANNEL_ID = re.compile(r'UC[A-Za-z0-9_-]{22}\Z')
+
+_lock = threading.Lock()
+_cache: dict[str, tuple[float, dict]] = {}
+_lists: dict[str, tuple[float, dict]] = {}
+_inflight: dict[str, threading.Event] = {}
+_extractors: list | None = None
+_warm = threading.Event()
+_extract_slots = threading.BoundedSemaphore(EXTRACT_PARALLEL)
+_sessions: deque[dict] = deque()         # idle warm yt-dlp sessions
+_limited_until = 0.0                     # YouTube asked us to slow down (429)
+
+
+# --------------------------------------------------------------------------- URL helpers
+def _host(url: str) -> str:
+    try:
+        return (urlsplit(url).hostname or '').lower()
+    except ValueError:
+        return ''
+
+
+def is_youtube(url: str) -> bool:
+    host = _host(url)
+    return any(host == name or host.endswith('.' + name) for name in YOUTUBE_HOSTS)
+
+
+def youtube_id(url: str) -> str | None:
+    """The 11-character video id of a YouTube watch / short / embed / youtu.be URL."""
+    if not is_youtube(url):
+        return None
+    parts = urlsplit(url)
+    host = (parts.hostname or '').lower()
+    candidate = ''
+    if host.endswith('youtu.be'):
+        candidate = parts.path.strip('/').split('/')[0]
+    elif parts.path == '/watch':
+        candidate = (parse_qs(parts.query).get('v') or [''])[0]
+    else:
+        match = re.match(r'^/(shorts|embed|live|v)/([^/?#]+)', parts.path)
+        candidate = match.group(2) if match else ''
+    return candidate if VIDEO_ID.fullmatch(candidate or '') else None
+
+
+def cache_key(url: str) -> str:
+    video = youtube_id(url)
+    return f'youtube:{video}' if video else url
+
+
+def list_kind(url: str) -> str | None:
+    """``playlist`` / ``channel`` for list URLs (YouTube), else ``None``.
+
+    A watch URL that also carries ``list=`` is a single video first; the UI offers the
+    list separately (:func:`playlist_of`).
+    """
+    if not is_youtube(url):
+        return None
+    parts = urlsplit(url)
+    query = parse_qs(parts.query)
+    if parts.path.rstrip('/') == '/playlist' and query.get('list'):
+        return 'playlist'
+    if CHANNEL_PATH.match(parts.path):
+        return 'channel'
+    return None
+
+
+def playlist_of(url: str) -> str | None:
+    """``https://www.youtube.com/playlist?list=…`` for a watch URL with ``list=``."""
+    if not is_youtube(url):
+        return None
+    values = parse_qs(urlsplit(url).query).get('list') or []
+    value = values[0] if values else ''
+    if not re.fullmatch(r'[A-Za-z0-9_-]{2,64}', value) or value.startswith('RD'):  # RD… = endless mixes
+        return None
+    return f'https://www.youtube.com/playlist?list={value}'
+
+
+def channel_tab_url(url: str, tab: str = 'videos') -> str:
+    """Channel root → its ``/videos`` (or ``/shorts`` / ``/streams``) tab."""
+    parts = urlsplit(url)
+    match = CHANNEL_PATH.match(parts.path)
+    if not match:
+        return url
+    if tab == 'all':
+        return urlunsplit(('https', 'www.youtube.com', f'/{match.group(1)}', '', ''))
+    tab = tab if tab in CHANNEL_TABS else 'videos'
+    return urlunsplit(('https', 'www.youtube.com', f'/{match.group(1)}/{tab}', '', ''))
+
+
+def watch_url(video_id: str) -> str:
+    return f'https://www.youtube.com/watch?v={video_id}'
+
+
+# --------------------------------------------------------------------------- warm-up
+def _load_extractors() -> list:
+    global _extractors
+    if _extractors is None:
+        from yt_dlp.extractor import gen_extractor_classes
+        _extractors = [ie for ie in gen_extractor_classes() if ie.ie_key() != 'Generic' and ie.working()]
+    return _extractors
+
+
+def warm_up() -> None:
+    """Import yt-dlp and build the extractor table in the background (first probe is faster)."""
+    def run():
+        try:
+            started = time.monotonic()
+            _load_extractors()
+            for ie in _extractors or []:
+                if ie.ie_key() == 'Youtube':
+                    ie.suitable('https://www.youtube.com/watch?v=aaaaaaaaaaa')
+            import yt_dlp  # noqa: F401
+            logging.debug('yt-dlp hazır (%.2f sn)', time.monotonic() - started)
+        except Exception:  # noqa: BLE001 - best effort
+            logging.debug('yt-dlp ön yüklemesi başarısız', exc_info=True)
+        finally:
+            _warm.set()
+    threading.Thread(target=run, name='mt-ytdlp-warm', daemon=True).start()
+
+
+def known_media_site(url: str) -> bool:
+    """A site with its own yt-dlp extractor (a page, not a plain file): skip HEAD probing."""
+    if is_youtube(url):
+        return True
+    try:
+        return any(ie.suitable(url) for ie in _load_extractors())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# --------------------------------------------------------------------------- cache
+def _fresh(entry: tuple[float, dict] | None, ttl: float) -> dict | None:
+    if entry and time.monotonic() - entry[0] < ttl:
+        return entry[1]
+    return None
+
+
+def cached(url: str) -> dict | None:
+    with _lock:
+        info = _fresh(_cache.get(cache_key(url)), CACHE_TTL)
+        return copy.deepcopy(info) if info else None
+
+
+def remember(url: str, info: dict) -> None:
+    with _lock:
+        _cache[cache_key(url)] = (time.monotonic(), info)
+        if len(_cache) > MAX_CACHE:
+            oldest = sorted(_cache.items(), key=lambda item: item[1][0])[: len(_cache) - MAX_CACHE]
+            for key, _ in oldest:
+                _cache.pop(key, None)
+
+
+def forget(url: str) -> None:
+    with _lock:
+        _cache.pop(cache_key(url), None)
+
+
+def clear() -> None:
+    global _limited_until
+    with _lock:
+        _cache.clear()
+        _lists.clear()
+        _limited_until = 0.0
+
+
+def has(url: str) -> bool:
+    """Whether fresh info is cached (without copying it)."""
+    with _lock:
+        return _fresh(_cache.get(cache_key(url)), CACHE_TTL) is not None
+
+
+# --------------------------------------------------------------------------- rate limits
+def is_rate_limited(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    return 'http error 429' in text or 'too many requests' in text or 'rate-limited' in text
+
+
+def rate_limit_left() -> float:
+    """Seconds until pages should be read again after a 429 (0 = now)."""
+    return max(0.0, _limited_until - time.monotonic())
+
+
+def _note_rate_limit(exc: BaseException) -> None:
+    global _limited_until
+    if is_rate_limited(exc):
+        _limited_until = time.monotonic() + RATE_LIMIT_PAUSE
+
+
+# --------------------------------------------------------------------------- sessions
+def _take_session(config: dict):
+    """An idle warm session for this proxy, or a new one."""
+    from yt_dlp import YoutubeDL
+
+    proxy, stamp = config.get('proxy'), time.monotonic()
+    old = []
+    found = None
+    with _lock:
+        for session in list(_sessions):
+            if stamp - session['born'] > SESSION_TTL or session['uses'] >= SESSION_USES:
+                _sessions.remove(session)
+                old.append(session)
+            elif found is None and session['proxy'] == proxy:
+                _sessions.remove(session)
+                found = session
+    for session in old:
+        _close_session(session)
+    return found or {'ydl': YoutubeDL(config), 'proxy': proxy, 'born': stamp, 'uses': 0}
+
+
+def _give_session(session: dict) -> None:
+    session['uses'] += 1
+    with _lock:
+        if len(_sessions) < EXTRACT_PARALLEL:
+            _sessions.append(session)
+            return
+    _close_session(session)
+
+
+def _close_session(session: dict) -> None:
+    try:
+        session['ydl'].close()
+    except Exception:  # noqa: BLE001 - best effort
+        logging.debug('yt-dlp oturumu kapatılamadı', exc_info=True)
+
+
+def _read_page(config: dict, url: str, reuse: bool) -> dict:
+    from yt_dlp import YoutubeDL
+
+    if not reuse:
+        with YoutubeDL(config) as downloader:
+            info = downloader.extract_info(url, download=False)
+            return downloader.sanitize_info(info) if info else {}
+    session = _take_session(config)
+    try:
+        info = session['ydl'].extract_info(url, download=False)
+        info = session['ydl'].sanitize_info(info) if info else {}
+    except BaseException:
+        _close_session(session)          # never reuse a session that just failed
+        raise
+    _give_session(session)
+    return info
+
+
+# --------------------------------------------------------------------------- extraction
+def base_config(url: str, page_url: str = '', headers: dict | None = None, proxy: str | None = None) -> dict:
+    """yt-dlp options for metadata only (every format, no download)."""
+    from .media_task import ytdlp_config
+
+    config, _, _ = ytdlp_config(url, page_url, {'kind': 'video'}, 1, headers, inspect=True, proxy=proxy)
+    return config
+
+
+def extract(url: str, page_url: str = '', headers: dict | None = None, *, refresh: bool = False,
+            single: bool = True) -> dict:
+    """Full (sanitized) yt-dlp info for ``url`` — from the cache unless ``refresh``.
+
+    Concurrent calls for the same video wait for one extraction. Raises the yt-dlp error
+    on failure (callers map it); ``ValueError`` for playlists when ``single``.
+    """
+    key = cache_key(url)
+    while True:
+        if not refresh:
+            info = cached(url)
+            if info is not None:
+                return info
+        with _lock:
+            event = _inflight.get(key)
+            if event is None:
+                event = _inflight[key] = threading.Event()
+                owner = True
+            else:
+                owner = False
+        if owner:
+            break
+        event.wait(timeout=90)
+        refresh = False  # the other extraction just refreshed it
+        if cached(url) is None:
+            # It failed: extract ourselves (once) so the caller sees the real error.
+            with _lock:
+                if key not in _inflight:
+                    _inflight[key] = event = threading.Event()
+                    break
+    try:
+        info = _extract_now(url, page_url, headers)
+        if single and info.get('_type') in {'playlist', 'multi_video'}:
+            raise ValueError('Tek bir kayıt bağlantısı kullanın.')
+        remember(url, info)
+        return copy.deepcopy(info)
+    finally:
+        with _lock:
+            _inflight.pop(key, None)
+        event.set()
+
+
+def _extract_now(url: str, page_url: str, headers: dict | None) -> dict:
+    with _extract_slots:
+        return _extract_slot(url, page_url, headers)
+
+
+def _extract_slot(url: str, page_url: str, headers: dict | None) -> dict:
+    from ..transfer import is_network_error
+
+    route, proxy = network.route_for(url)
+    config = base_config(url, page_url, headers, network.ytdlp_proxy(proxy))
+    # Sessions are shared only when nothing personal (cookies, referer) belongs to the request.
+    reuse = is_youtube(url) and not any((headers or {}).values()) and not config.get('cookiesfrombrowser')
+    for attempt in range(2):
+        try:
+            info = _read_page(config, url, reuse)
+            if not info:
+                raise ValueError('Kaynakta bilgi bulunamadı.')
+            return info
+        except Exception as exc:
+            _note_rate_limit(exc)
+            if attempt or not is_network_error(exc):
+                raise
+            network.report_failure(route)
+            new_route, new_proxy = network.route_for(url)
+            if new_proxy == proxy:
+                raise
+            route, proxy = new_route, new_proxy
+            config['proxy'] = network.ytdlp_proxy(proxy)
+    raise RuntimeError('unreachable')
+
+
+def read_ahead(url: str, page_url: str = '', headers: dict | None = None) -> bool:
+    """Fill the cache (blocking); ``False`` when it was not possible or not welcome now."""
+    try:
+        if has(url):
+            return True
+        if rate_limit_left() or not known_media_site(url):
+            return False
+        extract(url, page_url, headers)
+        return True
+    except Exception:  # noqa: BLE001 - the download reports real errors later
+        logging.debug('Ön inceleme başarısız', exc_info=True)
+        return False
+
+
+def prefetch(url: str, page_url: str = '', headers: dict | None = None) -> None:
+    """Warm the cache in the background (e.g. while the user picks a folder)."""
+    def run():
+        read_ahead(url, page_url, headers)
+    threading.Thread(target=run, name='mt-prefetch', daemon=True).start()
+
+
+STALE_SELECTION = ('requested_formats', 'requested_downloads', 'requested_subtitles', 'format', 'format_id',
+                   'format_note', 'url', 'ext', 'protocol', 'vcodec', 'acodec', 'width', 'height', 'resolution',
+                   'fps', 'tbr', 'vbr', 'abr', 'filesize', 'filesize_approx', 'fragments', 'http_headers',
+                   'cookies', 'has_drm', 'available_at', 'manifest_url', 'downloader_options')
+
+
+def select_formats(info: dict, config: dict) -> dict:
+    """Run yt-dlp's format selection (``config['format']``) on cached info, offline.
+
+    Returns the processed info: ``requested_formats`` for video+audio pairs, or the
+    single chosen format's fields at top level.
+    """
+    from yt_dlp import YoutubeDL
+
+    options = {key: value for key, value in config.items()
+               if key in {'format', 'format_sort', 'format_sort_force', 'merge_output_format', 'logger', 'quiet',
+                          'no_warnings', 'allow_multiple_video_streams', 'allow_multiple_audio_streams'}}
+    options.update(skip_download=True, simulate=True, check_formats=False, noplaylist=True)
+    info = copy.deepcopy(info)
+    if info.get('formats'):
+        # The cached page carries the selection yt-dlp made while reading it; left in place it
+        # would win over a single-file choice (asked 360p → got the remembered 4K streams).
+        for key in STALE_SELECTION:
+            info.pop(key, None)
+    with YoutubeDL(options) as downloader:
+        return downloader.process_ie_result(info, download=False)
+
+
+# --------------------------------------------------------------------------- lists
+def _thumbnail(entry: dict) -> str:
+    thumbs = entry.get('thumbnails') or []
+    for thumb in thumbs:
+        url = str(thumb.get('url') or '')
+        if url.startswith('https://') and (thumb.get('width') or 0) >= 300:
+            return url
+    if thumbs:
+        url = str(thumbs[-1].get('url') or '')
+        return url if url.startswith('https://') else ''
+    video = entry.get('id')
+    return f'https://i.ytimg.com/vi/{video}/mqdefault.jpg' if isinstance(video, str) and VIDEO_ID.fullmatch(video) else ''
+
+
+def _entry(entry: dict) -> dict | None:
+    if not isinstance(entry, dict):
+        return None
+    video = str(entry.get('id') or '')
+    url = str(entry.get('url') or entry.get('webpage_url') or '')
+    if VIDEO_ID.fullmatch(video) and (not url or 'youtube' in url or url == video):
+        url = watch_url(video)
+    if not url.startswith(('http://', 'https://')):
+        return None
+    title = str(entry.get('title') or '').strip()
+    if title in {'[Private video]', '[Deleted video]'}:
+        return None
+    duration = entry.get('duration')
+    return {'id': video, 'url': url, 'title': title[:300] or video, 'duration': duration if isinstance(duration, (int, float)) else None,
+            'thumbnail': _thumbnail(entry), 'channel': str(entry.get('channel') or entry.get('uploader') or '')[:200],
+            'live': entry.get('live_status') in {'is_live', 'is_upcoming'}}
+
+
+def _channel_uploads(config: dict, target: str, tab: str, limit: int) -> dict:
+    """Channel tab → its uploads playlist (UULF / UUSH / UULV + channel id), ~3× faster.
+
+    Returns ``{}`` when it cannot be used (the caller then lists the channel tab).
+    """
+    from yt_dlp import YoutubeDL
+
+    try:
+        head_config = {**config, 'playlistend': 1}
+        with YoutubeDL(head_config) as downloader:
+            head = downloader.extract_info(target, download=False) or {}
+        channel = str(head.get('channel_id') or head.get('id') or '')
+        if not CHANNEL_ID.fullmatch(channel):
+            return {}
+        playlist = f'https://www.youtube.com/playlist?list={UPLOAD_PREFIXES.get(tab, "UULF")}{channel[2:]}'
+        with YoutubeDL({**config, 'playlistend': limit}) as downloader:
+            info = downloader.extract_info(playlist, download=False)
+            info = downloader.sanitize_info(info) if info else {}
+        if not info.get('entries'):
+            return {}
+        name = str(head.get('channel') or head.get('uploader') or head.get('title') or '')
+        info['title'] = name or info.get('title')
+        info['uploader'] = name or info.get('uploader')
+        return info
+    except Exception:  # noqa: BLE001 - fall back to the channel tab
+        logging.debug('Kanal yükleme listesi okunamadı', exc_info=True)
+        return {}
+
+
+def _channel_tabs(config: dict, url: str) -> dict:
+    """Fallback for ``all``: the three tabs one after the other (missing tabs are skipped)."""
+    from yt_dlp import YoutubeDL
+
+    merged: dict = {}
+    error: Exception | None = None
+    for tab in CHANNEL_TABS:
+        try:
+            with YoutubeDL(config) as downloader:
+                info = downloader.extract_info(channel_tab_url(url, tab), download=False)
+                info = downloader.sanitize_info(info) if info else {}
+        except Exception as exc:  # noqa: BLE001 - e.g. the channel has no Shorts
+            error = exc
+            continue
+        if not merged:
+            merged = {**info, '_type': 'playlist', 'entries': []}
+        merged['entries'] += info.get('entries') or []
+    if not merged and error:
+        raise error
+    return merged
+
+
+def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refresh: bool = False) -> dict:
+    """Entries of a playlist / channel / any yt-dlp list URL (flat, fast).
+
+    Returns ``{"kind","title","uploader","url","count","entries":[{id,url,title,duration,thumbnail,channel}]}``.
+    """
+    from yt_dlp import YoutubeDL
+
+    kind = list_kind(url) or 'playlist'
+    target = channel_tab_url(url, tab) if kind == 'channel' else (playlist_of(url) or url)
+    limit = max(1, min(MAX_LIST, int(limit)))
+    key = f'{target}|{limit}'
+    if not refresh:
+        with _lock:
+            hit = _fresh(_lists.get(key), LIST_TTL)
+        if hit:
+            return copy.deepcopy(hit)
+    route, proxy = network.route_for(target)
+    config = base_config(target, '', None, network.ytdlp_proxy(proxy))
+    config.update(extract_flat='in_playlist', noplaylist=False, playlistend=limit, lazy_playlist=False)
+    info: dict = {}
+    if kind == 'channel':
+        info = _channel_uploads(config, target, tab, limit)
+    if not info and kind == 'channel' and tab == 'all':
+        info = _channel_tabs(config, url)
+    elif not info:
+        with YoutubeDL(config) as downloader:
+            info = downloader.extract_info(target, download=False)
+            info = downloader.sanitize_info(info) if info else {}
+    if info.get('_type') not in {'playlist', 'multi_video'}:
+        raise ValueError('Bu bağlantı bir oynatma listesi ya da kanal değil.')
+    entries: list[dict] = []
+    seen: set[str] = set()
+
+    def walk(items):
+        for item in items or []:
+            if isinstance(item, dict) and item.get('_type') == 'playlist' and item.get('entries'):
+                walk(item['entries'])  # channel root → nested tabs
+                continue
+            entry = _entry(item)
+            if entry and entry['url'] not in seen:
+                seen.add(entry['url'])
+                entries.append(entry)
+            if len(entries) >= limit:
+                return
+    walk(info.get('entries'))
+    title = str(info.get('title') or info.get('channel') or info.get('uploader') or 'Liste').strip()
+    for suffix in (' - Videos', ' - Shorts', ' - Live'):
+        if title.endswith(suffix):
+            title = title[: -len(suffix)]
+    result = {'kind': kind, 'title': title[:200], 'uploader': str(info.get('uploader') or info.get('channel') or '')[:200],
+              'url': target, 'count': len(entries), 'entries': entries}
+    with _lock:
+        _lists[key] = (time.monotonic(), result)
+    return copy.deepcopy(result)
