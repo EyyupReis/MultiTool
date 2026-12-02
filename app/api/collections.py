@@ -4,10 +4,16 @@
 opens while the list is being read, and nothing is queued before both are known.
 ``GET /api/collections/{id}`` reports the state. Reading thousands of videos can take a
 minute, which is longer than an extension service worker may wait for one response.
+
+``POST /api/collections/preview`` only reads the list: how many videos, how long, about how
+many gigabytes in each quality, how much is already here and how much disk space is free.
+Starting afterwards reuses the list that was just read. While a list downloads, its job
+carries ``progress`` (all of its groups together), so nobody has to look into the app.
 """
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 import threading
 import time
 from typing import Any, Literal
@@ -17,9 +23,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import desktop
-from ..downloads import DownloadManager, ytinfo
+from ..downloads import DownloadManager, DownloadNotFound, estimate, ytinfo
 from ..settings import SettingsStore
-from .downloads import CollectionItem, CollectionRequest, build_collection
+from .downloads import CollectionItem, CollectionRequest, build_collection, free_bytes
 from .jobs import validate_http_url
 
 router = APIRouter()
@@ -31,10 +37,18 @@ OUTPUT_LABELS = {'video': 'video', 'audio': 'ses', 'transcript': 'transkript'}
 class StartCollection(BaseModel):
     model_config = ConfigDict(extra='ignore')
     url: str = Field(max_length=8192)
-    tab: Literal['all', 'videos', 'shorts', 'streams', 'playlists'] = 'all'
+    tab: Literal['all', 'videos', 'shorts', 'playlists'] = 'all'
     output: Literal['video', 'audio', 'transcript'] = 'video'
     video_height: int | None = Field(default=None, ge=0, le=8640)      # None = settings
     target_dir: str = Field(default='', max_length=4096)
+    limit: int = Field(default=0, ge=0, le=ytinfo.MAX_LIST)             # 0 = all, else the newest N
+
+
+class PreviewCollection(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    url: str = Field(max_length=8192)
+    tab: Literal['all', 'videos', 'shorts', 'playlists'] = 'all'
+    limit: int = Field(default=0, ge=0, le=ytinfo.MAX_LIST)
 
 
 def list_url(url: str) -> str | None:
@@ -52,7 +66,12 @@ class CollectionJobs:
         self.jobs: dict[str, dict[str, Any]] = {}
 
     def start(self, body: StartCollection, url: str) -> dict[str, Any]:
-        key = (url, body.tab, body.output)
+        return self._launch((url, body.tab, body.output, body.limit), self._work, body, url)
+
+    def preview(self, body: PreviewCollection, url: str) -> dict[str, Any]:
+        return self._launch((url, body.tab, 'preview', body.limit), self._preview, body, url)
+
+    def _launch(self, key: tuple, work, body, url: str) -> dict[str, Any]:
         with self.lock:
             for job in self.jobs.values():
                 if job['key'] == key and job['status'] in BUSY:
@@ -61,16 +80,46 @@ class CollectionJobs:
             for id in finished[:max(0, len(finished) - KEEP)]:
                 del self.jobs[id]
             job = {'id': str(uuid.uuid4()), 'key': key, 'status': 'listing', 'title': '', 'count': None,
-                   'created': 0, 'duplicates': 0, 'folder': '', 'failed': [], 'started': time.time(),
-                   'message': 'Liste okunuyor…'}
+                   'created': 0, 'duplicates': 0, 'skipped': 0, 'folder': '', 'failed': [], 'groups': [],
+                   'started': time.time(), 'message': 'Liste okunuyor…'}
             self.jobs[job['id']] = job
             public = self._public(job)
-        threading.Thread(target=self._run, args=(job, body, url), name=f"mt-list-{job['id'][:8]}", daemon=True).start()
+        threading.Thread(target=self._run, args=(work, job, body, url), name=f"mt-list-{job['id'][:8]}",
+                         daemon=True).start()
         return public
 
     def get(self, id: str) -> dict[str, Any]:
         with self.lock:
-            return self._public(self.jobs[id])
+            public = self._public(self.jobs[id])
+        public['progress'] = self._progress(public['groups'])
+        return public
+
+    def _progress(self, groups: list[str]) -> dict[str, Any] | None:
+        """All lists of one click together; ``None`` before anything is queued."""
+        parts = []
+        for id in groups:
+            try:
+                parts.append(self.manager.group_summary(id))
+            except DownloadNotFound:        # removed from the download list
+                continue
+        if len(parts) <= 1:
+            return parts[0] if parts else None
+        counts = {key: sum(part['counts'][key] for part in parts) for key in parts[0]['counts']}
+        total = sum(part['total'] for part in parts)
+        expected = sum(part['total_bytes'] or 0 for part in parts)
+        done = sum(part['downloaded_bytes'] for part in parts)
+        speed = sum(part['speed_bps'] for part in parts)
+        order = ('active', 'paused', 'failed', 'completed', 'cancelled')
+        return {**parts[0], 'title': f'{len(parts)} oynatma listesi', 'total': total, 'counts': counts,
+                'downloaded_bytes': done, 'total_bytes': expected or None, 'speed_bps': speed,
+                'estimated': any(part['estimated'] for part in parts),
+                'eta_seconds': int(max(0, expected - done) / speed) if speed else None,
+                'percent': round(sum(part['percent'] * part['total'] for part in parts) / total, 1),
+                'status': min((part['status'] for part in parts), key=order.index),
+                'waiting_for': next((part['waiting_for'] for part in parts if part['waiting_for']), ''),
+                'bot_wait_seconds': max(part['bot_wait_seconds'] for part in parts),
+                'current': [item for part in parts for item in part['current']][:6],
+                'errors': [item for part in parts for item in part['errors']][:20]}
 
     @staticmethod
     def _public(job: dict[str, Any]) -> dict[str, Any]:
@@ -81,9 +130,9 @@ class CollectionJobs:
             job.update(fields)
 
     # ------------------------------------------------------------------ work
-    def _run(self, job: dict[str, Any], body: StartCollection, url: str) -> None:
+    def _run(self, work, job: dict[str, Any], body, url: str) -> None:
         try:
-            self._work(job, body, url)
+            work(job, body, url)
         except ValueError as exc:
             self._set(job, status='failed', message=str(exc))
         except Exception as exc:  # noqa: BLE001 - reported to the user
@@ -91,18 +140,44 @@ class CollectionJobs:
             logging.exception('Liste indirilemedi')
             if is_network_error(exc):
                 message = 'Kaynağa ulaşılamadı. İnternet / VPN bağlantısını kontrol et.'
+            elif ytinfo.is_bot_check(exc):
+                message = ytinfo.BOT_CHECK
             elif ytinfo.is_rate_limited(exc):
                 message = 'YouTube çok sık istek diyor; birkaç dakika sonra yeniden dene.'
             else:
                 message = f'Liste okunamadı ({type(exc).__name__}). Liste özel olabilir.'
             self._set(job, status='failed', message=message)
 
+    def _read(self, body, url: str) -> dict[str, Any]:
+        """The list without what cannot be downloaded (yet)."""
+        data = ytinfo.list_entries(url, tab=body.tab, limit=body.limit or ytinfo.MAX_LIST)
+        # Streams that have not started (or are on air) cannot be downloaded as a file yet.
+        numbered = [{**entry, 'index': index} for index, entry in enumerate(data['entries'], 1) if not entry.get('live')]
+        return {**data, 'entries': numbered, 'count': len(numbered)}
+
+    def _preview(self, job: dict[str, Any], body: PreviewCollection, url: str) -> None:
+        data = self._read(body, url)
+        if not data['entries']:
+            raise ValueError('Bu bölümde indirilecek video yok.')
+        folder = self.settings.section('download').get('last_folder') or self.manager.download_folder()
+        details: dict[str, Any] = {'kind': data['kind'], 'free_bytes': free_bytes(Path(folder)), 'estimate': None,
+                                   'have': 0}
+        if data['kind'] != 'playlists':
+            details['estimate'] = estimate.estimate(data['entries'])
+            height = self.settings.section('download')['video_height']
+            media = {'kind': 'video', 'video_height': height}
+            details['have'] = sum(1 for entry in data['entries'] if self.manager.archive.has(entry['url'], media))
+        self._set(job, status='ready', title=data['title'], count=data['count'], message='', **details)
+
     def _work(self, job: dict[str, Any], body: StartCollection, url: str) -> None:
+        if self.settings.section('ui').get('show_progress_window', True):
+            threading.Thread(target=desktop.open_group_window, kwargs={'collection': job['id']}, daemon=True,
+                             name='mt-list-window').start()
         found: dict[str, Any] = {}
 
         def read() -> None:
             try:
-                found['data'] = ytinfo.list_entries(url, tab=body.tab, limit=ytinfo.MAX_LIST)
+                found['data'] = self._read(body, url)
                 self._set(job, title=found['data']['title'], count=found['data']['count'])
             except Exception as exc:  # noqa: BLE001 - raised below in the job thread
                 found['error'] = exc
@@ -126,7 +201,7 @@ class CollectionJobs:
                 self._set(job, message=f'Liste {number}/{data["count"]} okunuyor…')
                 try:
                     part = ytinfo.list_entries(playlist['url'], limit=ytinfo.MAX_LIST)
-                    self._queue(job, body, part, folder)
+                    self._queue(job, body, part, folder, own_folder=True)
                 except Exception:  # noqa: BLE001 - the other playlists still count
                     logging.warning('Oynatma listesi okunamadı: %s', playlist['title'], exc_info=True)
                     self._set(job, failed=[*job['failed'], playlist['title']])
@@ -134,9 +209,12 @@ class CollectionJobs:
                 raise ValueError('Oynatma listeleri okunamadı.')
         else:
             self._queue(job, body, data, folder)
-        message = f"{job['created']} {OUTPUT_LABELS[body.output]} indirmesi başladı."
+        message = f"{job['created']} {OUTPUT_LABELS[body.output]} indirmesi başladı." if job['created'] \
+            else 'Yeni bir şey yok.'
         if job['duplicates']:
             message += f" {job['duplicates']} tanesi zaten listedeydi."
+        if job['skipped']:
+            message += f" {job['skipped']} tanesi daha önce indirilmiş, atlandı."
         if job['failed']:
             message += f" Okunamayan liste: {', '.join(job['failed'][:5])}."
         self._set(job, status='done', message=message)
@@ -159,20 +237,26 @@ class CollectionJobs:
             self.settings.update({'download': {'last_folder': result['path']}})
         return result.get('path') or None
 
-    def _queue(self, job: dict[str, Any], body: StartCollection, data: dict[str, Any], folder: str) -> None:
+    def _queue(self, job: dict[str, Any], body: StartCollection, data: dict[str, Any], folder: str,
+               own_folder: bool = False) -> None:
         settings = self.settings.section('download')
-        # Streams that have not started (or are on air) cannot be downloaded as a file yet.
-        entries = [(index, entry) for index, entry in enumerate(data['entries'], 1) if not entry.get('live')]
+        entries = [(entry.get('index') or number, entry) for number, entry in enumerate(data['entries'], 1)
+                   if not entry.get('live')]
         if not entries:
             return
         height = settings['video_height'] if body.video_height is None else body.video_height
         request = CollectionRequest(
             items=[CollectionItem(url=entry['url'], title=entry['title'], index=index) for index, entry in entries],
+            subfolder=settings['list_subfolder'] or own_folder,
+            numbered=settings['list_numbered'],
             title=data['title'], target_dir=folder, video=body.output == 'video', audio=body.output == 'audio',
             transcript=body.output == 'transcript', video_height=height, video_format=settings['video_format'])
         result = build_collection(self.manager, request,
-                                  [(entry['url'], entry['title'], index) for index, entry in entries])
-        self._set(job, created=job['created'] + result['created'], duplicates=job['duplicates'] + result['duplicates'],
+                                  [(entry['url'], entry['title'], index, entry.get('duration'), bool(entry.get('short')))
+                                   for index, entry in entries])
+        groups = [*job['groups'], result['group_id']] if result['group_id'] else job['groups']
+        self._set(job, groups=groups, created=job['created'] + result['created'],
+                  duplicates=job['duplicates'] + result['duplicates'], skipped=job['skipped'] + result['skipped'],
                   folder=job['folder'] or result['folder'])
 
 
@@ -186,6 +270,15 @@ async def start_collection(body: StartCollection, request: Request):
     if not url:
         raise HTTPException(422, 'Bu sayfa bir kanal ya da oynatma listesi değil.')
     return jobs(request).start(body, url)
+
+
+@router.post('/api/collections/preview', status_code=202)
+async def preview_collection(body: PreviewCollection, request: Request):
+    """How many videos and about how many gigabytes; nothing is downloaded."""
+    url = list_url(validate_http_url(body.url))
+    if not url:
+        raise HTTPException(422, 'Bu sayfa bir kanal ya da oynatma listesi değil.')
+    return jobs(request).preview(body, url)
 
 
 @router.get('/api/collections/{id}')

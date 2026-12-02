@@ -17,6 +17,7 @@ import threading
 from typing import Any, Callable
 
 from .media import AUDIO_FORMATS, VIDEO_FORMATS
+from .sources import BROWSERS
 
 MODELS = ('tiny', 'turbo', 'small', 'medium', 'large-v3')
 MODEL_LABELS = {'tiny': 'Deneme', 'turbo': 'Hızlı', 'small': 'Dengeli', 'medium': 'Detaylı', 'large-v3': 'En detaylı'}
@@ -45,6 +46,16 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         'save_transcript': False,       # page videos: also save the source captions as .srt + .txt
         'save_audio_too': False,        # page videos: also save the audio as its own file
         'whisper_fallback': True,       # no captions → local speech-to-text (Whisper) job
+        # v3.5 fine tuning
+        'youtube_browser': 'none',      # read YouTube with this browser's session ("not a bot" check)
+        'youtube_delay': 0,             # seconds between two YouTube videos of the queue
+        'skip_downloaded': True,        # lists: skip videos whose file is already on this computer
+        'list_subfolder': True,         # lists: own folder named after the list
+        'list_numbered': True,          # lists: "001 - " before the file names
+        'filename_style': 'title',      # title | channel_title | date_title | title_id
+        'embed_metadata': True,         # title, channel, date and chapters inside the file
+        'embed_cover': False,           # the thumbnail as the file's cover picture
+        'sponsorblock': 'off',          # off | mark (SponsorBlock parts as chapters)
     },
     'capture': {
         'enabled': True,
@@ -58,6 +69,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     'scheduler': {'enabled': False, 'start_time': '', 'stop_time': '', 'days': [0, 1, 2, 3, 4, 5, 6],
                   'after_done': 'none'},
 }
+FILENAME_STYLES = ('title', 'channel_title', 'date_title', 'title_id')
 AFTER_DONE = ('none', 'notify', 'sleep', 'shutdown')
 
 
@@ -184,6 +196,15 @@ VALIDATORS: dict[str, dict[str, Callable[[Any], Any]]] = {
         'save_transcript': _boolean,
         'save_audio_too': _boolean,
         'whisper_fallback': _boolean,
+        'youtube_browser': _choice(tuple(sorted(BROWSERS))),
+        'youtube_delay': _integer(0, 120),
+        'skip_downloaded': _boolean,
+        'list_subfolder': _boolean,
+        'list_numbered': _boolean,
+        'filename_style': _choice(FILENAME_STYLES),
+        'embed_metadata': _boolean,
+        'embed_cover': _boolean,
+        'sponsorblock': _choice(('off', 'mark')),
     },
     'capture': {
         'enabled': _boolean,

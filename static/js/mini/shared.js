@@ -6,7 +6,7 @@ import { byId, setHidden } from '../dom.js';
 
 const THEME_KEY = 'multitool-theme';
 const META_COLORS = { dark: '#0f1115', light: '#f5f6fa' };
-const SCREENS = ['screen-loading', 'screen-message', 'screen-progress', 'screen-done', 'screen-add', 'screen-folder', 'screen-list'];
+const SCREENS = ['screen-loading', 'screen-message', 'screen-progress', 'screen-done', 'screen-add', 'screen-folder', 'screen-list', 'screen-group'];
 
 export function showScreen(id) {
   for (const screen of SCREENS) setHidden(byId(screen), screen !== id);

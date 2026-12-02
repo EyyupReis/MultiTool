@@ -1,10 +1,11 @@
 /*
  * MultiTool on YouTube channels and playlists — isolated world, top frame only.
  *
- * A pill on the channel header (Ana sayfa / Videolar / Shorts / Canlı / Oynatma listeleri),
+ * A pill on the channel header (Ana sayfa / Videolar / Shorts / Oynatma listeleri),
  * on a playlist page and on the playlist panel of a watch page. One click on Video, Ses or
- * Transkript downloads everything of the section that is open. The app reads the list and
- * asks for the folder; nothing is downloaded before a folder is chosen.
+ * Transkript downloads everything of the section that is open. The panel first shows how many
+ * videos there are and about how many gigabytes they take; after starting it shows the progress
+ * (so does the pill). The app asks for the folder; nothing is downloaded before one is chosen.
  * The per-video button (content.js) is independent of this file.
  */
 (() => {
@@ -17,14 +18,12 @@
     ['all', 'Kanalın tümü'],
     ['videos', 'Uzun videolar'],
     ['shorts', 'Shorts'],
-    ['streams', 'Canlı yayınlar'],
     ['playlists', 'Oynatma listeleri'],
   ];
   const PILL_LABELS = {
     all: 'Kanalın tümünü indir',
     videos: 'Videoların tümünü indir',
     shorts: 'Shorts’ların tümünü indir',
-    streams: 'Canlı yayınların tümünü indir',
     playlists: 'Listelerin tümünü indir',
     playlist: 'Listenin tümünü indir',
   };
@@ -34,14 +33,16 @@
   ];
   const OUTPUTS = [['video', 'Video'], ['audio', 'Ses'], ['transcript', 'Transkript']];
   const CHANNEL = /^\/(?:@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)(?:\/([^/]+))?/;
-  const TABS = {videos: 'videos', shorts: 'shorts', streams: 'streams', live: 'streams',
+  const TABS = {videos: 'videos', shorts: 'shorts',
     playlists: 'playlists', releases: 'playlists', podcasts: 'playlists'};
   const ANCHORS = {
     channel: 'yt-page-header-renderer, ytd-tabbed-page-header #page-header, ytd-c4-tabbed-header-renderer',
     playlist: 'ytd-playlist-header-renderer, yt-page-header-renderer',
     watch: 'ytd-playlist-panel-renderer',
   };
+  const COUNTS = [[0, 'Hepsi'], [10, 'En yeni 10'], [25, 'En yeni 25'], [50, 'En yeni 50'], [100, 'En yeni 100'], [500, 'En yeni 500']];
   const BUSY = new Set(['folder', 'listing', 'queueing']);
+  const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
   const MASTHEAD = 64;
 
   const STYLE = `
@@ -72,11 +73,51 @@
     .outputs button:hover:enabled { filter: brightness(1.15); }
     .outputs button:disabled { opacity: .5; cursor: progress; }
     button:focus-visible, select:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+    .outputs button { display: grid; gap: 1px; padding: 8px 2px; line-height: 1.25; }
+    .outputs small { font-size: 10.5px; font-weight: 500; opacity: .85; white-space: nowrap; }
+    .outputs small:empty { display: none; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .info { margin-bottom: 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 12px; color: var(--muted); }
+    .info b { color: var(--text); font-size: 13.5px; }
+    .info .warn { color: #fbbf24; }
+    .info.loading::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; vertical-align: -1px;
+      border: 2px solid var(--border); border-top-color: #22d3ee; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress { margin-top: 10px; }
+    .track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .fill { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+    .numbers { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .actions { display: flex; gap: 8px; margin-top: 8px; }
+    .actions button { flex: 1; padding: 6px 0; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 12px; cursor: pointer; }
+    .actions button:disabled { opacity: .5; }
+    @media (prefers-reduced-motion: reduce) { .info.loading::before { animation: none; } .fill { transition: none; } }
     .status { margin-top: 10px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
     .status:empty { display: none; }
     .status.ok { color: #34d399; } .status.error { color: #f87171; }
     [hidden] { display: none !important; }
   `;
+
+  function bytes(value) {
+    let number = Math.max(0, Number(value) || 0);
+    let unit = 0;
+    while (number >= 1024 && unit < UNITS.length - 1) { number /= 1024; unit += 1; }
+    return `${number.toLocaleString('tr-TR', {maximumFractionDigits: number < 10 && unit > 1 ? 1 : 0})} ${UNITS[unit]}`;
+  }
+
+  /** "≈ 1–2,4 GB" */
+  function range(sizes) {
+    if (!sizes || !(sizes[1] > 0)) return '';
+    const [low, high] = sizes.map(bytes);
+    if (low === high) return `≈ ${high}`;
+    const [a, unit] = low.split(' ');
+    return high.endsWith(` ${unit}`) ? `≈ ${a}–${high}` : `≈ ${low}–${high}`;
+  }
+
+  function duration(seconds) {
+    const minutes = Math.round((Number(seconds) || 0) / 60);
+    if (minutes < 1) return '';
+    return minutes < 60 ? `${minutes} dk` : `${Math.floor(minutes / 60)} sa${minutes % 60 ? ` ${minutes % 60} dk` : ''}`;
+  }
 
   /** {kind, tab, id} of the page that is open, or null. */
   function pageOf(href) {
@@ -195,29 +236,99 @@
       pageKey = key;
       page = next;
       closePanel();
-      if (page) pillText.textContent = PILL_LABELS[page.kind === 'channel' ? page.tab : 'playlist'];
+      renderPill();
     }
     if (page && !host.isConnected) document.documentElement.append(host);
     schedule();
   }
 
+  /* ------------------------------- running list ------------------------------- */
+
+  // The list started on this page: followed until it is finished, also with a closed panel.
+  let running = null;
+
+  function pillLabel() {
+    if (!page) return '';
+    const progress = running?.key === pageKey ? running.job?.progress : null;
+    if (progress && (progress.status === 'active' || progress.status === 'paused')) {
+      return `${progress.counts.completed}/${progress.total - progress.counts.cancelled} · %${Math.floor(progress.percent)}`;
+    }
+    if (running?.key === pageKey && running.job && BUSY.has(running.job.status)) return 'Hazırlanıyor…';
+    return PILL_LABELS[page.kind === 'channel' ? page.tab : 'playlist'];
+  }
+
+  function renderPill() {
+    const text = pillLabel();
+    if (pillText.textContent !== text) {
+      pillText.textContent = text;
+      schedule();
+    }
+  }
+
+  const finished = (job) => !BUSY.has(job.status) && (!job.progress || !['active', 'paused'].includes(job.progress.status));
+
+  async function follow(job, key) {
+    const mine = {key, job};
+    running = mine;
+    let failures = 0;
+    while (running === mine) {
+      renderPill();
+      panel?.show?.(mine.job);
+      if (finished(mine.job)) return;
+      await new Promise((resolve) => setTimeout(resolve, BUSY.has(mine.job.status) ? 900 : document.hidden ? 5000 : 1800));
+      try {
+        mine.job = await send({type: 'mt:list-status', id: mine.job.id});
+        failures = 0;
+      } catch (error) {
+        failures += 1;
+        if (failures >= 5) {                // the app was closed: the window / app shows the rest
+          if (running === mine) running = null;
+          renderPill();
+          panel?.lost?.(error);
+          return;
+        }
+      }
+    }
+  }
+
   function openPanel() {
     const opened = page;
+    const openedKey = pageKey;
     const channel = opened.kind === 'channel';
     const status = h('div', {class: 'status', role: 'status', 'aria-live': 'polite'});
     const section = h('select', {'aria-label': 'Bölüm'}, ...SECTIONS.map(([value, text]) => h('option', {value, text})));
     section.value = opened.tab;
     const quality = h('select', {'aria-label': 'Video kalitesi'}, ...QUALITIES.map(([value, text]) => h('option', {value, text})));
-    const buttons = OUTPUTS.map(([value, text]) => h('button', {type: 'button', 'data-output': value, text}));
+    const amount = h('select', {'aria-label': 'Kaç tane'}, ...COUNTS.map(([value, text]) => h('option', {value, text})));
+    const sizes = {};
+    const buttons = OUTPUTS.map(([value, text]) => {
+      sizes[value] = h('small');
+      return h('button', {type: 'button', 'data-output': value}, h('span', {text}), sizes[value]);
+    });
     const close = h('button', {class: 'close', type: 'button', 'aria-label': 'Kapat', text: '×'});
+    const info = h('div', {class: 'info', role: 'status', 'aria-live': 'polite'});
     const sectionField = h('label', {}, 'Ne indirilsin?', section);
     sectionField.hidden = !channel;
+    const amountField = h('label', {}, 'Kaç tane?', amount);
+    const fill = h('div', {class: 'fill'});
+    const left = h('span');
+    const right = h('span');
+    const toggle = h('button', {type: 'button'});
+    const cancel = h('button', {type: 'button', text: 'İptal'});
+    const progress = h('div', {class: 'progress'}, h('div', {class: 'track'}, fill), h('div', {class: 'numbers'}, left, right),
+      h('div', {class: 'actions'}, toggle, cancel));
+    progress.hidden = true;
     const node = h('div', {class: 'panel', role: 'dialog', 'aria-label': 'MultiTool'},
       h('div', {class: 'head'}, h('span', {text: channel ? 'Kanaldaki tüm videolar' : 'Listedeki tüm videolar'}), close),
-      sectionField, h('label', {}, 'Video kalitesi', quality), h('div', {class: 'outputs'}, ...buttons), status);
+      info, sectionField, h('div', {class: 'row'}, h('label', {}, 'Video kalitesi', quality), amountField),
+      h('div', {class: 'outputs'}, ...buttons), status, progress);
     layer.append(node);
     const mine = {node};
     panel = mine;
+    let preview = null;
+    let reading = 0;
+    const tab = () => (channel ? section.value : 'all');
+    const limit = () => (tab() === 'playlists' ? 0 : Number(amount.value) || 0);
     const say = (text, tone = '') => {
       status.textContent = text;
       status.className = `status ${tone}`.trim();
@@ -225,32 +336,139 @@
     };
     const lock = (busy) => buttons.forEach((button) => (button.disabled = busy));
 
+    /* how many videos and gigabytes */
+    function renderPreview(message = '') {
+      info.className = preview || message ? 'info' : 'info loading';
+      for (const small of Object.values(sizes)) small.textContent = '';
+      if (message) {
+        info.replaceChildren(message);
+      } else if (!preview) {
+        info.replaceChildren('Sayılıyor…');
+      } else {
+        const estimate = preview.estimate;
+        const noun = preview.kind === 'playlists' ? 'oynatma listesi'
+          : estimate?.shorts === preview.count ? 'Shorts' : 'video';
+        info.replaceChildren(h('b', {text: `${preview.count.toLocaleString('tr-TR')} ${noun}`}));
+        const size = estimate?.video[quality.value];
+        const parts = [estimate && duration(estimate.seconds) && `${estimate.unknown ? '≈ ' : ''}${duration(estimate.seconds)}`,
+          preview.free_bytes && `diskte ${bytes(preview.free_bytes)} boş`,
+          preview.have ? `${preview.have} tanesi zaten inmiş` : ''].filter(Boolean);
+        info.append(parts.length ? ` · ${parts.join(' · ')}` : '');
+        if (estimate) {
+          sizes.video.textContent = range(size);
+          sizes.audio.textContent = range(estimate.audio);
+          sizes.transcript.textContent = range(estimate.transcript);
+          if (preview.free_bytes && size[0] > preview.free_bytes) {
+            info.append(h('div', {class: 'warn', text: 'Bu kalitede videolar diske sığmaz; kaliteyi düşür ya da sayıyı azalt.'}));
+          } else if (preview.free_bytes && size[1] > preview.free_bytes) {
+            info.append(h('div', {class: 'warn', text: 'Bu kalitede videolar diske sığmayabilir.'}));
+          }
+        }
+      }
+      schedule();
+    }
+
+    async function readPreview() {
+      const turn = ++reading;
+      preview = null;
+      renderPreview();
+      try {
+        let job = await send({type: 'mt:list-preview', tab: tab(), limit: limit()});
+        while (panel === mine && turn === reading && BUSY.has(job.status)) {
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          if (panel === mine && turn === reading) job = await send({type: 'mt:list-status', id: job.id});
+        }
+        if (panel !== mine || turn !== reading) return;
+        if (job.status === 'ready') preview = job;
+        renderPreview(job.status === 'ready' ? '' : job.message || 'Liste okunamadı.');
+      } catch (error) {
+        if (panel === mine && turn === reading) renderPreview(error.message);
+      }
+    }
+
+    /* progress of the list that was started here */
+    mine.show = (job) => {
+      const data = job.progress;
+      progress.hidden = !data;
+      lock(BUSY.has(job.status));
+      if (data) {
+        const active = data.counts.running + data.counts.waiting > 0;
+        fill.style.width = `${Math.max(0, Math.min(100, data.percent))}%`;
+        left.textContent = `${data.counts.completed}/${data.total - data.counts.cancelled} bitti${data.counts.failed ? ` · ${data.counts.failed} hata` : ''}`;
+        right.textContent = [`%${Math.floor(data.percent)}`, data.downloaded_bytes ? bytes(data.downloaded_bytes) : '',
+          data.speed_bps > 0 ? `${bytes(data.speed_bps)}/sn` : ''].filter(Boolean).join(' · ');
+        toggle.textContent = active ? 'Duraklat' : 'Devam et';
+        toggle.dataset.action = active ? 'pause' : 'resume';
+        toggle.hidden = cancel.hidden = !active && !data.counts.paused;
+      }
+      if (data?.waiting_for === 'bot') {
+        say('YouTube “bot değilim” doğrulaması istiyor; videolar sırada bekliyor, kendiliğinden yeniden denenecek.', 'error');
+      } else if (BUSY.has(job.status)) {
+        say([job.title, job.count ? `${job.count} ${tab() === 'playlists' ? 'liste' : 'video'}` : '', job.message].filter(Boolean).join(' · '));
+      } else if (data?.status === 'completed') {
+        say('Hepsi indi.', 'ok');
+      } else {
+        say(job.message, job.status === 'done' ? 'ok' : job.status === 'failed' ? 'error' : '');
+      }
+    };
+    mine.lost = (error) => { lock(false); say(error.message, 'error'); };
+
     async function run(output) {
       lock(true);
       say('MultiTool’a gönderiliyor…');
       try {
-        let job = await send({type: 'mt:list-start', tab: channel ? section.value : 'all', output, height: Number(quality.value) || 0});
-        while (panel === mine && BUSY.has(job.status)) {
-          say([job.title, job.count ? `${job.count} ${section.value === 'playlists' && channel ? 'liste' : 'video'}` : '', job.message].filter(Boolean).join(' · '));
-          await new Promise((resolve) => setTimeout(resolve, 900));
-          if (panel === mine) job = await send({type: 'mt:list-status', id: job.id});
-        }
-        if (panel === mine) say(job.message, job.status === 'done' ? 'ok' : job.status === 'failed' ? 'error' : '');
+        follow(await send({type: 'mt:list-start', tab: tab(), output, height: Number(quality.value) || 0, limit: limit()}), openedKey);
+      } catch (error) {
+        say(error.message, 'error');
+        lock(false);
+      }
+    }
+
+    async function groupAction(button, action) {
+      const job = running?.job;
+      if (!job) return;
+      button.disabled = true;
+      try {
+        running.job = await send({type: 'mt:list-action', id: job.id, action});
+        mine.show(running.job);
+        renderPill();
       } catch (error) {
         say(error.message, 'error');
       } finally {
-        lock(false);
+        button.disabled = false;
       }
     }
 
     for (const button of buttons) {
       button.addEventListener('click', (event) => event.isTrusted && run(button.dataset.output));
     }
+    toggle.addEventListener('click', (event) => event.isTrusted && groupAction(toggle, toggle.dataset.action));
+    let sure = false;
+    cancel.addEventListener('click', (event) => {
+      if (!event.isTrusted) return;
+      if (!sure) {
+        sure = true;
+        cancel.textContent = 'Emin misin?';
+        setTimeout(() => { sure = false; cancel.textContent = 'İptal'; }, 4000);
+      } else {
+        groupAction(cancel, 'cancel');
+      }
+    });
     close.addEventListener('click', closePanel);
-    send({type: 'mt:overlay-info'}).then((info) => {
-      const height = String(info.defaults?.video_height || 0);
+    section.addEventListener('change', () => {
+      amountField.hidden = tab() === 'playlists';
+      readPreview();
+    });
+    amount.addEventListener('change', readPreview);
+    quality.addEventListener('change', () => preview && renderPreview());
+    amountField.hidden = tab() === 'playlists';
+    send({type: 'mt:overlay-info'}).then((details) => {
+      const height = String(details.defaults?.video_height || 0);
       if (QUALITIES.some(([value]) => String(value) === height)) quality.value = height;
+      if (preview) renderPreview();
     }, () => {});
+    readPreview();
+    if (running?.key === openedKey && running.job) mine.show(running.job);
     schedule();
   }
 

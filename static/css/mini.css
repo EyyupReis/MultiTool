@@ -712,3 +712,29 @@ code.extra-value { font: 500 11.5px/1.45 var(--mono); color: var(--text); }
 .l-row { border: 1px solid var(--border); border-radius: var(--radius, 10px); }
 #screen-list select { color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; font-family: inherit; }
 .l-summary { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+/* v3.5: whole list progress */
+#l-summary[data-disk="full"], #l-summary[data-disk="tight"] { color: var(--warning); }
+.gr-live { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gr-stage { flex: 1; justify-content: center; }
+.gr-bar { height: 12px; border-radius: 999px; background: var(--track); overflow: hidden; flex: none; }
+.gr-fill { height: 100%; width: 0; border-radius: inherit; background: var(--grad); transition: width 400ms var(--ease); }
+.gr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gr-chip { padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gr-chip[data-tone="accent"] { background: var(--accent-soft); color: var(--accent-text); }
+.gr-chip[data-tone="success"] { background: var(--success-soft); color: var(--success); }
+.gr-chip[data-tone="warning"] { background: var(--warning-soft); color: var(--warning); }
+.gr-chip[data-tone="danger"] { background: var(--danger-soft); color: var(--danger); }
+.gr-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.gr-item { display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: var(--surface); }
+.gr-item + .gr-item { border-top: 1px solid var(--border); }
+.gr-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-item-info { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.gr-errors summary { cursor: pointer; color: var(--danger); font-weight: 600; margin-bottom: 6px; }
+.gr-errors .gr-item-info { color: var(--danger); }
+.gr-folder { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; min-width: 0; }
+.gr-folder span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-bot { align-items: center; }
+.gr-bot span { flex: 1; }
+.gr-bot .btn { flex: none; }
+#gr-actions[data-stage] .gr-buttons { display: none; }

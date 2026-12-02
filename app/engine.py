@@ -1,6 +1,7 @@
 """Local speech recognition worker. No audio is sent to a transcription service."""
 from __future__ import annotations
 
+import gc
 import multiprocessing as mp
 import os
 from pathlib import Path
@@ -8,10 +9,11 @@ import queue
 import shutil
 import subprocess
 import time
-from typing import Callable
+from typing import Callable, Iterator
 from datetime import datetime, timezone
 import wave
 
+from . import memory
 from .paths import model_directory
 from .sources import BROWSERS, cookies_from_browser, normalize_source, validate_url
 from .media import (AUDIO_FORMATS, VIDEO_FORMATS, FORMAT_ID, catalog_from_metadata,
@@ -96,20 +98,55 @@ def _extract_audio(source: Path, destination: Path, cancelled: Callable[[], bool
     return duration
 
 
-def _read_pcm_audio(path: Path):
-    """Read our normalized WAV directly; avoid a second decoder and its API drift."""
+RATE = 16000
+# The spectrogram of a whole recording needs ~1.5 GB per hour: long ones are recognised in
+# blocks, cut at the quietest moment near the end of each block (never inside a word).
+BLOCK_SECONDS = 600
+CUT_WINDOW_SECONDS = 45
+
+
+def _quietest_cut(samples) -> int:
+    """Sample index of the quietest 0.5 s in the last ``CUT_WINDOW_SECONDS`` of a block."""
+    import numpy as np
+
+    step = RATE // 10
+    start = max(0, len(samples) - CUT_WINDOW_SECONDS * RATE)
+    tail = samples[start:start + (len(samples) - start) // step * step].astype(np.float32)
+    energy = np.square(tail.reshape(-1, step)).mean(axis=1)
+    if len(energy) < 5:
+        return len(samples)
+    smooth = np.convolve(energy, np.ones(5), mode='valid')
+    return start + (int(smooth.argmin()) * step + 5 * step // 2)
+
+
+def _audio_blocks(path: Path) -> Iterator[tuple[float, object]]:
+    """``(offset seconds, float32 samples)`` of our normalized WAV, a block at a time.
+
+    Read directly: avoids a second decoder and its API drift.
+    """
     import numpy as np
 
     with wave.open(str(path), 'rb') as audio:
-        if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate(), audio.getcomptype()) != (1, 2, 16000, 'NONE'):
+        if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate(), audio.getcomptype()) != (1, 2, RATE, 'NONE'):
             raise RuntimeError('Hazırlanan ses 16 kHz mono PCM değil. Kaynak dosyayı yeniden ekle.')
         frames = audio.getnframes()
-        raw = audio.readframes(frames)
-    if not frames or len(raw) != frames * 2:
-        raise RuntimeError('Hazırlanan ses kaydı boş veya eksik. Kaynak dosyayı yeniden ekle.')
-    samples = np.frombuffer(raw, dtype='<i2').astype(np.float32)
-    samples /= 32768.0
-    return samples
+        if not frames:
+            raise RuntimeError('Hazırlanan ses kaydı boş veya eksik. Kaynak dosyayı yeniden ekle.')
+        position, block = 0, BLOCK_SECONDS * RATE
+        while position < frames:
+            left = frames - position
+            count = left if left <= block * 5 // 4 else block      # no tiny last block
+            audio.setpos(position)
+            raw = audio.readframes(count)
+            if len(raw) != count * 2:
+                raise RuntimeError('Hazırlanan ses kaydı boş veya eksik. Kaynak dosyayı yeniden ekle.')
+            pcm = np.frombuffer(raw, dtype='<i2')
+            if count < left:
+                pcm = pcm[:_quietest_cut(pcm)]
+            samples = pcm.astype(np.float32)
+            samples /= 32768.0
+            yield position / RATE, samples
+            position += len(pcm)
 
 
 class _DownloadLogger:
@@ -248,9 +285,9 @@ def _download(url: str, folder: Path, options: dict, update: Callable,
         ) from exc
 
 
-def _segment(segment) -> dict:
+def _segment(segment, offset: float = 0.0, number: int | None = None) -> dict:
     words = [
-        {"start": round(float(word.start), 3), "end": round(float(word.end), 3),
+        {"start": round(float(word.start) + offset, 3), "end": round(float(word.end) + offset, 3),
          "word": word.word, "probability": round(float(word.probability), 4)}
         for word in (segment.words or [])
     ]
@@ -258,8 +295,8 @@ def _segment(segment) -> dict:
         segment.avg_logprob < -0.8 or segment.no_speech_prob > 0.6
         or any(word["probability"] < 0.5 for word in words)
     )
-    return {"id": int(segment.id), "start": round(float(segment.start), 3),
-            "end": round(float(segment.end), 3), "text": segment.text.strip(),
+    return {"id": int(segment.id) if number is None else number, "start": round(float(segment.start) + offset, 3),
+            "end": round(float(segment.end) + offset, 3), "text": segment.text.strip(),
             "words": words, "uncertain": bool(uncertain)}
 
 
@@ -342,26 +379,34 @@ def _perform(job: dict, folder: Path, update: Callable) -> dict:
 
     def transcribe(model):
         update(status="transcribing", progress=45, message="Konuşma yazıya dökülüyor…")
-        segments, info = model.transcribe(
-            _read_pcm_audio(audio_path), language=None if options["language"] == "auto" else options["language"],
-            task="transcribe", beam_size=5, word_timestamps=True,
-            vad_filter=options["transcription_profile"] == "lecture",
-            vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 750},
-            condition_on_previous_text=False, hotwords=options["hotwords"] or None,
-            hallucination_silence_threshold=2,
-        )
-        result_segments = []
-        for segment in segments:
-            item = _segment(segment)
-            if item["text"]:
-                result_segments.append(item)
-            update(status="transcribing", progress=round(min(99, 45 + (segment.end / duration) * 54), 1),
-                   message="Konuşma yazıya dökülüyor…", segments=result_segments[:],
-                   language=info.language, duration=duration)
-        return result_segments, info
+        result_segments: list[dict] = []
+        language = None if options["language"] == "auto" else options["language"]
+        found = None
+        sent = 0.0
+        for offset, samples in _audio_blocks(audio_path):
+            segments, info = model.transcribe(
+                samples, language=language or found,
+                task="transcribe", beam_size=5, word_timestamps=True,
+                vad_filter=options["transcription_profile"] == "lecture",
+                vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 750},
+                condition_on_previous_text=False, hotwords=options["hotwords"] or None,
+                hallucination_silence_threshold=2,
+            )
+            for segment in segments:
+                item = _segment(segment, offset, len(result_segments) + 1)
+                if item["text"]:
+                    result_segments.append(item)
+                    found = info.language      # later blocks keep the language of the first speech
+                # The whole record is rewritten on every update: long transcripts report less often.
+                if time.monotonic() - sent >= min(8.0, 1.0 + len(result_segments) / 400):
+                    sent = time.monotonic()
+                    update(status="transcribing", message="Konuşma yazıya dökülüyor…", segments=result_segments[:],
+                           progress=round(min(99, 45 + ((offset + segment.end) / duration) * 54), 1),
+                           language=info.language, duration=duration)
+        return result_segments, found or info.language
 
-    (result_segments, info), device = _recognise(model_path, transcribe, update)
-    return {"segments": result_segments, "language": info.language, "duration": duration,
+    (result_segments, language), device = _recognise(model_path, transcribe, update)
+    return {"segments": result_segments, "language": language, "duration": duration,
             "text": "\n".join(item["text"] for item in result_segments),
             "model": options["model"], "device": device, "media_path": str(audio_path),
             "source_note": " ".join(source_notes), **download_fields}
@@ -415,10 +460,13 @@ def _recognise(model_path, transcribe, update):
     device, compute_type = speech_device()
     if device == "cuda":
         try:
+            memory.wait_for_model(model_path, update)
             update(message="Model ekran kartına yükleniyor…")
             return transcribe(_load_model(model_path, device, compute_type)), device
         except RuntimeError:
             update(message="Ekran kartı kullanılamadı; işlemciyle sürüyor…", segments=[])
+            gc.collect()        # the model that failed must be gone before the next one is loaded
+    memory.wait_for_model(model_path, update)
     return transcribe(_load_model(model_path, "cpu", "int8")), "cpu"
 
 
@@ -426,6 +474,7 @@ def _worker(job, folder, messages):
     # Isolate model allocation/download and network calls so cancellation also works there.
     if hasattr(os, "setsid"):
         os.setsid()
+    memory.volunteer()
     try:
         result = _perform(job, Path(folder), lambda **fields: messages.put(("update", fields)))
         messages.put(("result", result))
@@ -451,7 +500,7 @@ def run_job(job: dict, job_dir: Path, update: Callable, cancelled: Callable[[], 
                 kind, payload = messages.get(timeout=0.2)
             except queue.Empty:
                 if not process.is_alive():
-                    raise RuntimeError(f"Ses işleme süreci beklenmedik biçimde kapandı (kod {process.exitcode}).")
+                    raise RuntimeError(memory.killed_message(process.exitcode))
                 if time.monotonic() - last_heartbeat >= 5:
                     update(heartbeat_at=datetime.now(timezone.utc).isoformat())
                     last_heartbeat = time.monotonic()

@@ -34,7 +34,7 @@ import httpx
 from .. import network
 from .categories import is_direct_file_name
 from .files import choose_filename, filename_from_url, parse_content_disposition, sanitize_filename
-from .segmented import (STALL_TIMEOUT, WAITING_NETWORK, DownloadFailed, DownloadStopped, build_headers,
+from .segmented import (STALL_TIMEOUT, WAITING_NETWORK, BotBlocked, DownloadFailed, DownloadStopped, build_headers,
                         make_client, open_stream, parse_content_range, stalled_message)
 
 HTML_TYPES = {'text/html', 'application/xhtml+xml'}
@@ -112,7 +112,7 @@ def media_options(media: dict[str, Any], connections: int, page_url: str = '') -
     return {'download_kind': media.get('kind', 'video'), 'audio_format': media.get('audio_format', 'auto'),
             'video_format': media.get('video_format', 'auto'), 'video_height': int(media.get('video_height') or 0),
             'format_id': media.get('format_id') or '', 'connections': max(1, min(16, int(connections))),
-            'source_page': page_url or '', 'browser': 'none', 'browser_profile': ''}
+            'source_page': page_url or '', 'browser': media.get('browser') or 'none', 'browser_profile': ''}
 
 
 def http_headers(headers: dict[str, str] | None) -> dict[str, str]:
@@ -250,7 +250,9 @@ def _media_worker(url: str, page_url: str, media: dict, connections: int, header
     except _NetworkTrouble as exc:
         messages.put(('error', {'type': 'network', 'message': str(exc)[:1500], 'network': True}))
     except Exception as exc:  # noqa: BLE001 - forwarded to the parent
-        messages.put(('error', {'type': type(exc).__name__, 'message': str(exc)[:1500]}))
+        from .ytinfo import BotCheck
+        messages.put(('error', {'type': type(exc).__name__, 'message': str(exc)[:1500],
+                                'bot': isinstance(exc, BotCheck)}))
 
 
 def fragment_totals(fragments: dict[str, tuple[int, int]]) -> dict[str, int] | None:
@@ -329,6 +331,9 @@ def _download_media(url: str, page_url: str, media: dict, connections: int, head
             messages.put(('phase', {'status': 'merging', 'message': 'Ses biçimi dönüştürülüyor…'}))
             path, note = export_audio(path, folder, media['audio_format'])
         return {'path': str(path), 'title': str(metadata.get('title') or 'medya')[:200], 'note': note}
+    from . import ytinfo
+    if ytinfo.is_youtube(url) and ytinfo.is_bot_check(last_error):
+        raise ytinfo.BotCheck(ytinfo.BOT_CHECK)
     raise RuntimeError('Medya indirilemedi. Sayfa oturum istiyor, DRM korumalı veya desteklenmiyor olabilir. '
                        f'({type(last_error).__name__ if last_error else "kaynak yok"})')
 
@@ -392,6 +397,8 @@ def run_media_download(url: str, page_url: str, media: dict, connections: int, h
             filename = sanitize_filename(payload['title'], 'medya') + path.suffix.lower()
             return MediaResult(path=path, filename=sanitize_filename(filename, 'medya'),
                                title=payload['title'], note=payload.get('note', ''))
+        if payload.get('bot'):
+            raise BotBlocked(payload['message'], permanent=False)
         if not payload.get('network'):
             raise DownloadFailed(payload['message'], permanent=False)
         network.report_failure(route)

@@ -79,3 +79,10 @@
   uçtan uca denendi (kanal bölümleri, liste, izleme sayfası, sayfa yenilenmeden geçiş, doğru klasör).
 - Denenmedi: gerçek YouTube sayfa yerleşimi, gerçek kanalın toplu indirmesi (YouTube kısıtlaması), ekran kartıyla gerçek transkript
   (NVIDIA kitaplıkları kurulu değil), Windows.
+
+### 3.5.0
+- Python 255, arayüz 29, uzantı 102 test geçti (bellek sınırı 3 GB altında). Kapak / bölüm / etiket yazımı gerçek ffmpeg ile mp4, mkv, m4a'da.
+- Mini liste penceresi, indirmeler şeridi, bot uyarısı, İnce ayarlar ve uzantı paneli gerçek Brave motorunda (başsız), sahte kayıtlar ve
+  sahte YouTube sayfasıyla görüntülendi; yatay taşma yok (1180 / 820 px).
+- Denenmedi: gerçek YouTube'dan toplu indirme (bu çıkış IP'sinde bot doğrulaması sürüyor), tarayıcı oturumuyla okuma (kullanıcının
+  çerezlerine dokunulmadı), gerçek SponsorBlock verisi, Windows. Boyutlar tahmindir; Shorts süresi listede yok, 40 sn sayılır.

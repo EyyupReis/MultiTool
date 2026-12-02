@@ -185,6 +185,18 @@
         <button class="icon-btn icon-btn-sm" type="button" id="ext-banner-close" aria-label="Bu uyarıyı kapat" title="Kapat"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
 
+      <div class="banner bot-banner" id="bot-banner" role="region" aria-labelledby="bot-title" hidden>
+        <span class="banner-icon"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></span>
+        <div class="banner-text">
+          <strong id="bot-title"></strong>
+          <span id="bot-info"></span>
+        </div>
+        <label class="bot-session"><span>YouTube oturumu</span><select id="bot-browser" class="select-sm"></select></label>
+        <button class="btn btn-primary btn-sm" type="button" id="bot-retry"><span>Şimdi dene</span></button>
+      </div>
+
+      <div class="grp-list" id="grp-list" role="list" aria-label="Süren listeler" hidden></div>
+
       <form class="addbar" id="add-form" autocomplete="off" novalidate>
         <label class="addbar-field">
           <svg class="i" aria-hidden="true"><use href="#i-link"/></svg>
@@ -226,7 +238,12 @@
           <span class="stat stat-muted" id="dl-stats" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span id="dl-stats-text"></span></span>
           <span class="stat stat-muted" id="dl-sched-info" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span id="dl-sched-text"></span></span>
         </div>
-        <button class="btn btn-ghost btn-sm" type="button" id="dl-clear">Tamamlananları temizle</button>
+        <div class="grp-actions">
+          <button class="btn btn-secondary btn-sm" type="button" id="dl-retry-all" title="Hata veren tüm indirmeleri yeniden sıraya al" hidden>
+            <svg class="i" aria-hidden="true"><use href="#i-retry"/></svg><span>Hatalıları dene</span><span class="btn-count" id="dl-retry-count">0</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" type="button" id="dl-clear">Tamamlananları temizle</button>
+        </div>
       </footer>
     </section>
 
@@ -575,6 +592,49 @@
           </div>
         </section>
 
+        <section class="card settings-card" aria-labelledby="set-fine-heading">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></span>
+            <div><h2 id="set-fine-heading">İnce ayarlar</h2><p>YouTube, listeler ve dosya bilgileri.</p></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-yt-browser">YouTube oturumu</label><p>“Bot değilim” doğrulaması çıkıyorsa ya da üyelere özel videolar için: seçtiğin tarayıcıdaki YouTube girişin kullanılır. Oturum bilgisi yalnızca YouTube’a gönderilir; çok sayıda indirmede hesabın YouTube tarafından kısıtlanabilir.</p></div>
+            <select id="set-yt-browser"></select>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-yt-delay">Videolar arası bekleme</label><p>Uzun listelerde YouTube’un “bot değilim” demesini azaltır. 0 = bekleme yok; doğrulama çıkıyorsa 10–20 sn dene.</p></div>
+            <div class="range"><input type="range" id="set-yt-delay" min="0" max="60" step="1"><output id="set-yt-delay-out" for="set-yt-delay">0 sn</output></div>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-skip-have">Daha önce indirilenleri atla</label><p>Kanal ya da liste yeniden indirildiğinde yalnızca yeni videolar alınır. Dosyayı sildiysen yeniden indirilir.</p></div>
+            <label class="switch"><input type="checkbox" id="set-skip-have" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-list-folder">Listeye ayrı klasör</label><p>Kanal / oynatma listesi adıyla alt klasör açılır.</p></div>
+            <label class="switch"><input type="checkbox" id="set-list-folder" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-list-number">Dosya adlarına sıra numarası</label><p>“001 - Başlık” biçiminde; liste sırası korunur.</p></div>
+            <label class="switch"><input type="checkbox" id="set-list-number" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-name-style">Dosya adı</label><p>Video dosyaları nasıl adlandırılsın?</p></div>
+            <select id="set-name-style"></select>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-embed-meta">Bilgileri dosyaya yaz</label><p>Başlık, kanal, tarih, açıklama ve bölümler dosyanın içine yazılır (yeniden kodlama yok).</p></div>
+            <label class="switch"><input type="checkbox" id="set-embed-meta" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-embed-cover">Küçük resmi kapak yap</label><p>Videonun küçük resmi MP4 / M4A / MKV dosyasına kapak olarak eklenir.</p></div>
+            <label class="switch"><input type="checkbox" id="set-embed-cover" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-sponsor">SponsorBlock</label><p>Reklam, giriş, kapanış gibi kısımları bölüm olarak işaretler; oynatıcıda tek tuşla atlanır. Topluluk verisi sponsor.ajay.app adresinden alınır (video kimliği açık gönderilmez).</p></div>
+            <select id="set-sponsor"></select>
+          </div>
+        </section>
+
         <section class="card settings-card" aria-labelledby="set-win-heading">
           <div class="settings-card-head">
             <span class="settings-icon"><svg class="i" aria-hidden="true"><use href="#i-window"/></svg></span>
@@ -844,7 +904,6 @@
         <button type="button" role="radio" data-value="all" aria-checked="true">Tümü</button>
         <button type="button" role="radio" data-value="videos" aria-checked="false">Videolar</button>
         <button type="button" role="radio" data-value="shorts" aria-checked="false">Shorts</button>
-        <button type="button" role="radio" data-value="streams" aria-checked="false">Canlı yayınlar</button>
         <button type="button" role="radio" data-value="playlists" aria-checked="false">Oynatma listeleri</button>
       </div>
 
@@ -887,6 +946,7 @@
           </div>
           <label class="check" id="ld-whisper-row"><input type="checkbox" id="ld-whisper"><span>Altyazı yoksa Whisper ile yazıya dök <small class="muted">(bu bilgisayarda; uzun listelerde saatler sürebilir)</small></span></label>
           <p class="hint" id="ld-summary"></p>
+          <p class="ld-size" id="ld-size" aria-live="polite" hidden></p>
         </fieldset>
 
         <div class="folder-row" id="ld-folder-row">

@@ -87,6 +87,10 @@ class DownloadFailed(Exception):
         self.network = network  # the network was unreachable (auto-resumed when it returns)
 
 
+class BotBlocked(DownloadFailed):
+    """YouTube asks for the "not a bot" check; the manager waits instead of failing."""
+
+
 class HTTPStatusFailure(Exception):
     """Unexpected HTTP status; retryable for 408/425/429/5xx."""
 

@@ -119,6 +119,8 @@ export function registerBackground(chrome, {fetchImpl, sleep, now = () => Date.n
     return sender.frameId === 0 ? tabUrl : loaded || tabUrl;
   }
 
+  const listLimit = (value) => Math.max(0, Math.min(10000, Math.round(Number(value) || 0)));
+
   async function handleContentMessage(message, sender) {
     const tab = sender.tab;
     const tabUrl = httpUrl(tab?.url);
@@ -142,13 +144,28 @@ export function registerBackground(chrome, {fetchImpl, sleep, now = () => Date.n
         const pick = (value, allowed) => (allowed.includes(value) ? value : allowed[0]);
         return api.startCollection({
           url: list,
-          tab: pick(message.tab, ['all', 'videos', 'shorts', 'streams', 'playlists']),
+          tab: pick(message.tab, ['all', 'videos', 'shorts', 'playlists']),
           output: pick(message.output, ['video', 'audio', 'transcript']),
           video_height: Math.max(0, Math.min(8640, Math.round(Number(message.height) || 0))),
+          limit: listLimit(message.limit),
+        });
+      }
+      case 'mt:list-preview': {
+        const list = youtubeList(pageUrl);
+        if (!list) throw new Error('Bu sayfa bir kanal ya da oynatma listesi değil.');
+        const tabs = ['all', 'videos', 'shorts', 'playlists'];
+        return api.previewCollection({
+          url: list, tab: tabs.includes(message.tab) ? message.tab : 'all', limit: listLimit(message.limit),
         });
       }
       case 'mt:list-status':
         return api.collectionStatus(String(message.id || ''));
+      case 'mt:list-action': {
+        if (!['pause', 'resume', 'cancel', 'retry'].includes(message.action)) throw new Error('Bilinmeyen istek.');
+        const job = await api.collectionStatus(String(message.id || ''));
+        for (const group of job.groups || []) await api.groupAction(group, message.action);
+        return api.collectionStatus(job.id);
+      }
     }
 
     const url = httpUrl(message.url);

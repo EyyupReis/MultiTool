@@ -97,9 +97,11 @@ def set_window_opener(opener: Callable[[str, str], None] | None) -> Callable[[st
     return previous
 
 
-def mini_url(download_id: str | None = None, add_url: str | None = None) -> str:
-    """``/mini?id=<id>`` (progress window) or ``/mini?add=<url>`` (add-link window)."""
-    query = {'id': download_id} if download_id else {'add': add_url} if add_url else {}
+def mini_url(download_id: str | None = None, add_url: str | None = None, *, group: str | None = None,
+             collection: str | None = None) -> str:
+    """``/mini?id=`` (one download), ``?add=`` (add a link), ``?group=`` / ``?collection=`` (a whole list)."""
+    query = {'id': download_id} if download_id else {'add': add_url} if add_url else \
+        {'group': group} if group else {'collection': collection} if collection else {}
     return app_base_url() + '/mini' + ('?' + urlencode(query) if query else '')
 
 
@@ -118,6 +120,18 @@ def open_mini_window(download_id: str | None = None, add_url: str | None = None)
 def open_mini_window_async(download_id: str | None = None, add_url: str | None = None) -> None:
     threading.Thread(target=open_mini_window, args=(download_id, add_url), daemon=True,
                      name='mt-mini-window').start()
+
+
+def open_group_window(group: str | None = None, collection: str | None = None) -> bool:
+    """The progress window of a whole playlist / channel."""
+    if windows_disabled():
+        return False
+    try:
+        window_opener(mini_url(group=group, collection=collection), MINI_WINDOW_SIZE)
+        return True
+    except Exception:
+        logging.exception('Liste ilerleme penceresi açılamadı.')
+        return False
 
 
 def notify(title: str, body: str = '') -> bool:

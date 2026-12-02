@@ -350,6 +350,69 @@
     </footer>
   </section>
 
+  <!-- ───────── whole list progress ───────── -->
+  <section class="screen" id="screen-group" hidden>
+    <header class="head">
+      <span class="file-icon" data-cat="video"><svg class="i"><use href="#i-video"/></svg></span>
+      <div class="head-text">
+        <h1 class="file-name" id="gr-title">Liste</h1>
+        <p class="file-sub"><span id="gr-sub"></span></p>
+      </div>
+      <span class="pill" id="gr-pill" data-tone="accent">—</span>
+    </header>
+
+    <div class="body">
+      <div class="message gr-stage" id="gr-stage" hidden>
+        <svg class="i spin message-icon"><use href="#i-loader"/></svg>
+        <p class="message-text" id="gr-stage-text" role="status">Liste okunuyor…</p>
+      </div>
+      <div class="gr-live" id="gr-live" hidden>
+        <div class="note note-warn gr-bot" id="gr-bot" role="status" hidden>
+          <svg class="i"><use href="#i-shield"/></svg><span id="gr-bot-text"></span>
+          <button class="btn btn-secondary btn-sm" type="button" id="gr-bot-now">Şimdi dene</button>
+        </div>
+        <div class="hero">
+          <div class="hero-main">
+            <div class="hero-pct" id="gr-pct">—</div>
+            <div class="hero-bytes" id="gr-bytes"></div>
+          </div>
+          <div class="hero-side">
+            <div class="hero-speed" id="gr-speed"></div>
+            <div class="hero-eta" id="gr-eta"></div>
+          </div>
+        </div>
+        <div class="gr-bar" id="gr-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Liste ilerlemesi"><div class="gr-fill" id="gr-fill"></div></div>
+        <div class="gr-chips" id="gr-chips"></div>
+        <ul class="gr-list" id="gr-current" aria-label="Şu an inenler" hidden></ul>
+        <details class="gr-errors" id="gr-errors-box" hidden>
+          <summary>Hata verenler</summary>
+          <ul class="gr-list" id="gr-errors"></ul>
+        </details>
+        <p class="gr-folder"><svg class="i"><use href="#i-folder"/></svg><span id="gr-folder"></span></p>
+        <p class="foot-hint" id="gr-error" role="alert"></p>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <div class="foot-row" id="gr-actions">
+        <button class="btn btn-ghost" type="button" id="gr-hide" title="Pencereyi gizle (Esc) — indirme sürer"><svg class="i"><use href="#i-minus"/></svg>Gizle</button>
+        <div class="buttons gr-buttons">
+          <button class="btn btn-secondary" type="button" id="gr-reveal">Klasörü aç</button>
+          <button class="btn btn-secondary" type="button" id="gr-retry" hidden>Hatalıları dene</button>
+          <button class="btn btn-secondary" type="button" id="gr-cancel">İptal</button>
+          <button class="btn btn-primary" type="button" id="gr-toggle"><span>Duraklat</span></button>
+        </div>
+      </div>
+      <div class="foot-row confirm" id="gr-confirm" hidden>
+        <span class="confirm-text"><svg class="i"><use href="#i-alert"/></svg>Listenin kalanı iptal edilsin mi? İnenler kalır.</span>
+        <div class="buttons">
+          <button class="btn btn-ghost" type="button" id="gr-confirm-no">Vazgeç</button>
+          <button class="btn btn-danger" type="button" id="gr-confirm-yes">İptal et</button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
   <section class="screen" id="screen-add" hidden>
     <header class="head">
       <span class="file-icon" id="a-icon" data-cat="link"><svg class="i"><use href="#i-link"/></svg></span>

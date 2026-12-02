@@ -33,11 +33,12 @@ MAX_LIST = 10000
 YOUTUBE_HOSTS = ('youtube.com', 'youtu.be', 'youtube-nocookie.com', 'music.youtube.com')
 VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}\Z')
 CHANNEL_PATH = re.compile(r'^/(@[^/]+|channel/[^/]+|c/[^/]+|user/[^/]+)(/(videos|shorts|streams|live|featured|playlists|releases|podcasts))?/?$')
-CHANNEL_TABS = ('videos', 'shorts', 'streams')
+CHANNEL_TABS = ('videos', 'shorts')       # live streams are never part of a channel download
 PLAYLIST_TABS = ('playlists', 'releases', 'podcasts')   # tabs that list playlists, not videos
 # A channel's uploads as playlists: 100 entries per page instead of ~30 on the channel tab.
-# ``all`` is the plain uploads playlist: videos, Shorts and past streams together.
-UPLOAD_PREFIXES = {'videos': 'UULF', 'shorts': 'UUSH', 'streams': 'UULV', 'all': 'UU'}
+# ``all`` reads both one after the other; the plain uploads playlist (UU) would add past live streams.
+UPLOAD_PREFIXES = {'videos': 'UULF', 'shorts': 'UUSH'}
+MISSING_LIST = re.compile(r'does not exist|does not have an? |unviewable|HTTP Error 404', re.IGNORECASE)
 # Reading pages: a warm yt-dlp session keeps connections and the solved player script
 # (≈ 4.9 s → 2.8 s per video); a few pages may be read at once, never a flood.
 EXTRACT_PARALLEL = 4
@@ -55,6 +56,13 @@ _warm = threading.Event()
 _extract_slots = threading.BoundedSemaphore(EXTRACT_PARALLEL)
 _sessions: deque[dict] = deque()         # idle warm yt-dlp sessions
 _limited_until = 0.0                     # YouTube asked us to slow down (429)
+# "Sign in to confirm you're not a bot": this address is asked to prove itself. Asking again
+# and again only makes it last longer, so every YouTube page waits; then one page tries.
+BOT_PAUSES = (120.0, 300.0, 600.0, 1200.0, 1800.0)
+_bot_until = 0.0
+_bot_streak = 0
+# Browser whose YouTube session is used (the user's choice in the settings; '' = none).
+_browser = ''
 
 
 # --------------------------------------------------------------------------- URL helpers
@@ -121,7 +129,7 @@ def playlist_of(url: str) -> str | None:
 
 
 def channel_tab_url(url: str, tab: str = 'videos') -> str:
-    """Channel root → its ``/videos`` (or ``/shorts`` / ``/streams``) tab."""
+    """Channel root → its ``/videos`` (or ``/shorts``) tab."""
     parts = urlsplit(url)
     match = CHANNEL_PATH.match(parts.path)
     if not match:
@@ -209,6 +217,7 @@ def clear() -> None:
         _cache.clear()
         _lists.clear()
         _limited_until = 0.0
+    bot_clear()
 
 
 def has(url: str) -> bool:
@@ -234,9 +243,72 @@ def _note_rate_limit(exc: BaseException) -> None:
         _limited_until = time.monotonic() + RATE_LIMIT_PAUSE
 
 
+# --------------------------------------------------------------------------- "not a bot"
+def is_bot_check(text: object) -> bool:
+    low = str(text).lower().replace('\u2019', "'")
+    return 'not a bot' in low or 'bot olmadığınızı' in low
+
+
+def bot_wait_left() -> float:
+    """Seconds until a YouTube page should be tried again (0 = now)."""
+    return max(0.0, _bot_until - time.monotonic())
+
+
+def bot_blocked() -> bool:
+    """The last answer of YouTube was the "not a bot" check (one page at a time may try)."""
+    return _bot_streak > 0
+
+
+def note_bot_check() -> float:
+    """Remember the check; returns the pause. Answers of pages already on their way count once."""
+    global _bot_until, _bot_streak
+    with _lock:
+        if _bot_until <= time.monotonic():
+            _bot_until = time.monotonic() + BOT_PAUSES[min(_bot_streak, len(BOT_PAUSES) - 1)]
+            _bot_streak += 1
+    return bot_wait_left()
+
+
+def bot_clear() -> None:
+    """A page was read (or the user wants to try now): no more waiting."""
+    global _bot_until, _bot_streak
+    with _lock:
+        _bot_until, _bot_streak = 0.0, 0
+
+
+def bot_try_now() -> None:
+    """End the pause but stay careful: one page first."""
+    global _bot_until
+    with _lock:
+        _bot_until = 0.0
+
+
+def set_browser(browser: str) -> None:
+    """Read YouTube with this browser's own session (opt-in); '' / 'none' = without any."""
+    global _browser
+    value = '' if browser == 'none' else browser
+    if value == _browser:
+        return
+    _browser = value
+    with _lock:
+        stale = list(_sessions)
+        _sessions.clear()
+    for session in stale:
+        _close_session(session)
+    bot_try_now()
+
+
+def browser() -> str:
+    return _browser
+
+
 # --------------------------------------------------------------------------- empty pages
 class NothingOffered(ValueError):
     """The page was read but offers no stream; the message says why (never cached)."""
+
+
+class BotCheck(NothingOffered):
+    """YouTube wants this address to prove that it is not a bot."""
 
 
 _reasons = threading.local()
@@ -256,8 +328,10 @@ class _ReasonLogger:
     error = warning
 
 
-BOT_CHECK = ('YouTube bu bağlantıda “bot değilim / oturum aç” doğrulaması istiyor. Biraz bekleyip yeniden dene ya da '
-             'VPN / proxy sunucusunu değiştir.')
+BOT_CHECK = ('YouTube bu bağlantıda “bot değilim / oturum aç” doğrulaması istiyor. VPN / proxy sunucusunu değiştir ya da '
+             'Ayarlar → İnce ayarlar bölümünden kendi YouTube oturumunu seç.')
+BROWSER_FAILED = ('Seçili tarayıcının YouTube oturumu okunamadı. Tarayıcıda YouTube’a giriş yaptığından emin ol ya da '
+                  'Ayarlar → İnce ayarlar → YouTube oturumu seçimini değiştir.')
 
 
 def require_streams(info: dict, reason: str) -> None:
@@ -265,8 +339,8 @@ def require_streams(info: dict, reason: str) -> None:
             or info.get('subtitles') or info.get('automatic_captions'):
         return
     text = re.sub(r'https?://\S+', '', reason)
-    if 'not a bot' in text.lower() or 'bot olmadığınızı' in text.lower():
-        raise NothingOffered(BOT_CHECK)
+    if is_bot_check(text):
+        raise BotCheck(BOT_CHECK)
     text = re.sub(r'^\s*(\[[^]]*\]\s*)?[\w-]*:?\s*', '', text).strip()[:200]
     raise NothingOffered('Kaynakta indirilebilir biçim bulunamadı.' + (f' ({text})' if text else ''))
 
@@ -276,7 +350,7 @@ def _take_session(config: dict):
     """An idle warm session for this proxy, or a new one."""
     from yt_dlp import YoutubeDL
 
-    proxy, stamp = config.get('proxy'), time.monotonic()
+    proxy, stamp = (config.get('proxy'), config.get('cookiesfrombrowser')), time.monotonic()
     old = []
     found = None
     with _lock:
@@ -333,7 +407,18 @@ def base_config(url: str, page_url: str = '', headers: dict | None = None, proxy
 
     config, _, _ = ytdlp_config(url, page_url, {'kind': 'video'}, 1, headers, inspect=True, proxy=proxy)
     config['logger'] = _ReasonLogger()
+    add_session(url, config, headers)
     return config
+
+
+def add_session(url: str, config: dict, headers: dict | None = None) -> None:
+    """The browser session chosen in the settings, for YouTube only."""
+    if _browser and is_youtube(url) and not (headers or {}).get('cookie') and not config.get('cookiesfrombrowser'):
+        from ..sources import cookies_from_browser
+        try:
+            config['cookiesfrombrowser'] = cookies_from_browser(_browser)
+        except ValueError as exc:
+            raise NothingOffered(f'{BROWSER_FAILED} ({exc})') from None
 
 
 def extract(url: str, page_url: str = '', headers: dict | None = None, *, refresh: bool = False,
@@ -388,8 +473,10 @@ def _extract_slot(url: str, page_url: str, headers: dict | None) -> dict:
 
     route, proxy = network.route_for(url)
     config = base_config(url, page_url, headers, network.ytdlp_proxy(proxy))
-    # Sessions are shared only when nothing personal (cookies, referer) belongs to the request.
-    reuse = is_youtube(url) and not any((headers or {}).values()) and not config.get('cookiesfrombrowser')
+    # Sessions are shared only when nothing of one request (cookies, referer) belongs to them;
+    # the chosen browser session is the same for all of YouTube.
+    reuse = is_youtube(url) and not any((headers or {}).values())
+    youtube = is_youtube(url)
     for attempt in range(2):
         try:
             _reasons.lines = []
@@ -397,10 +484,19 @@ def _extract_slot(url: str, page_url: str, headers: dict | None) -> dict:
             if not info:
                 raise ValueError('Kaynakta bilgi bulunamadı.')
             lines = getattr(_reasons, 'lines', [])
-            bot = next((line for line in lines if 'not a bot' in line.lower()), '')
+            bot = next((line for line in lines if is_bot_check(line)), '')
             require_streams(info, bot or (lines[-1] if lines else ''))
+            if youtube:
+                bot_clear()
             return info
         except Exception as exc:
+            if youtube and not isinstance(exc, NothingOffered) and is_bot_check(exc):
+                exc = BotCheck(BOT_CHECK)
+            if isinstance(exc, BotCheck):
+                note_bot_check()
+                raise exc from None
+            if type(exc).__name__ == 'CookieLoadError':
+                raise NothingOffered(BROWSER_FAILED) from None
             _note_rate_limit(exc)
             if attempt or not is_network_error(exc):
                 raise
@@ -418,7 +514,7 @@ def read_ahead(url: str, page_url: str = '', headers: dict | None = None) -> boo
     try:
         if has(url):
             return True
-        if rate_limit_left() or not known_media_site(url):
+        if rate_limit_left() or not known_media_site(url) or (is_youtube(url) and bot_blocked()):
             return False
         extract(url, page_url, headers)
         return True
@@ -491,11 +587,19 @@ def _entry(entry: dict) -> dict | None:
     duration = entry.get('duration')
     return {'id': video, 'url': url, 'title': title[:300] or video, 'duration': duration if isinstance(duration, (int, float)) else None,
             'thumbnail': _thumbnail(entry), 'channel': str(entry.get('channel') or entry.get('uploader') or '')[:200],
-            'live': entry.get('live_status') in {'is_live', 'is_upcoming'}}
+            'live': entry.get('live_status') in {'is_live', 'is_upcoming'},
+            'short': bool(entry.get('short')) or '/shorts/' in str(entry.get('url') or ''),
+            'was_live': entry.get('live_status') in {'was_live', 'post_live'}}
+
+
+def _tag_shorts(entries: Any, tab: str) -> None:
+    for entry in (entries or []) if tab == 'shorts' else []:
+        if isinstance(entry, dict):
+            entry['short'] = True
 
 
 def _channel_uploads(config: dict, target: str, tab: str, limit: int) -> dict:
-    """Channel tab → its uploads playlist (UULF / UUSH / UULV + channel id), ~3× faster.
+    """Channel tab → its uploads playlist (UULF / UUSH + channel id), ~3× faster.
 
     Returns ``{}`` when it cannot be used (the caller then lists the channel tab).
     """
@@ -508,10 +612,25 @@ def _channel_uploads(config: dict, target: str, tab: str, limit: int) -> dict:
         channel = str(head.get('channel_id') or head.get('id') or '')
         if not CHANNEL_ID.fullmatch(channel):
             return {}
-        playlist = f'https://www.youtube.com/playlist?list={UPLOAD_PREFIXES.get(tab, "UULF")}{channel[2:]}'
-        with YoutubeDL({**config, 'playlistend': limit}) as downloader:
-            info = downloader.extract_info(playlist, download=False)
-            info = downloader.sanitize_info(info) if info else {}
+        info: dict = {}
+        for part in (CHANNEL_TABS if tab == 'all' else (tab,)):
+            left = limit - len(info.get('entries') or [])
+            if left <= 0:
+                break
+            playlist = f'https://www.youtube.com/playlist?list={UPLOAD_PREFIXES.get(part, "UULF")}{channel[2:]}'
+            try:
+                with YoutubeDL({**config, 'playlistend': left}) as downloader:
+                    read = downloader.extract_info(playlist, download=False)
+                    read = downloader.sanitize_info(read) if read else {}
+            except Exception as exc:  # noqa: BLE001
+                # A channel without Shorts (or without videos) is fine; a lost connection is
+                # not: half a channel must never pass for the whole.
+                if tab == 'all' and MISSING_LIST.search(str(exc)):
+                    continue
+                raise
+            if read.get('entries'):
+                _tag_shorts(read['entries'], part)
+                info = {**read, **info, 'entries': [*(info.get('entries') or []), *read['entries']]}
         if not info.get('entries'):
             return {}
         name = str(head.get('channel') or head.get('uploader') or head.get('title') or '')
@@ -524,7 +643,7 @@ def _channel_uploads(config: dict, target: str, tab: str, limit: int) -> dict:
 
 
 def _channel_tabs(config: dict, url: str) -> dict:
-    """Fallback for ``all``: the three tabs one after the other (missing tabs are skipped)."""
+    """Fallback for ``all``: videos, then Shorts (a tab the channel does not have is skipped)."""
     from yt_dlp import YoutubeDL
 
     merged: dict = {}
@@ -534,9 +653,12 @@ def _channel_tabs(config: dict, url: str) -> dict:
             with YoutubeDL(config) as downloader:
                 info = downloader.extract_info(channel_tab_url(url, tab), download=False)
                 info = downloader.sanitize_info(info) if info else {}
-        except Exception as exc:  # noqa: BLE001 - e.g. the channel has no Shorts
+        except Exception as exc:  # noqa: BLE001
+            if not MISSING_LIST.search(str(exc)):
+                raise
             error = exc
             continue
+        _tag_shorts(info.get('entries'), tab)
         if not merged:
             merged = {**info, '_type': 'playlist', 'entries': []}
         merged['entries'] += info.get('entries') or []
@@ -564,7 +686,29 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
         if hit:
             return copy.deepcopy(hit)
     route, proxy = network.route_for(target)
-    config = base_config(target, '', None, network.ytdlp_proxy(proxy))
+    try:
+        info = _list_info(url, target, kind, tab, limit, network.ytdlp_proxy(proxy))
+    except Exception as exc:
+        if type(exc).__name__ != 'CookieLoadError':
+            raise
+        # Lists are public: the browser session is only needed for the videos.
+        info = _list_info(url, target, kind, tab, limit, network.ytdlp_proxy(proxy), session=False)
+    if info.get('_type') not in {'playlist', 'multi_video'}:
+        raise ValueError('Bu bağlantı bir oynatma listesi ya da kanal değil.')
+    result = _list_result(info, target, kind, tab, limit)
+    with _lock:
+        _lists[key] = (time.monotonic(), result)
+        if result['count'] < limit:      # everything fits: any larger limit has the same answer
+            _lists[f'{target}|complete'] = _lists[key]
+    return copy.deepcopy(result)
+
+
+def _list_info(url: str, target: str, kind: str, tab: str, limit: int, proxy: str, *, session: bool = True) -> dict:
+    from yt_dlp import YoutubeDL
+
+    config = base_config(target, '', None, proxy)
+    if not session:
+        config.pop('cookiesfrombrowser', None)
     config.update(extract_flat='in_playlist', noplaylist=False, playlistend=limit, lazy_playlist=False)
     info: dict = {}
     if kind == 'channel' and tab != 'playlists':
@@ -575,8 +719,11 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
         with YoutubeDL(config) as downloader:
             info = downloader.extract_info(target, download=False)
             info = downloader.sanitize_info(info) if info else {}
-    if info.get('_type') not in {'playlist', 'multi_video'}:
-        raise ValueError('Bu bağlantı bir oynatma listesi ya da kanal değil.')
+        _tag_shorts(info.get('entries'), tab if kind == 'channel' else '')
+    return info
+
+
+def _list_result(info: dict, target: str, kind: str, tab: str, limit: int) -> dict:
     entries: list[dict] = []
     seen: set[str] = set()
     playlists = kind == 'channel' and tab == 'playlists'
@@ -589,6 +736,8 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
             entry = _entry(item)
             if entry and playlists and list_kind(entry['url']) != 'playlist':
                 continue
+            if entry and kind == 'channel' and (entry['live'] or entry['was_live']):
+                continue
             if entry and entry['url'] not in seen:
                 seen.add(entry['url'])
                 entries.append(entry)
@@ -599,10 +748,5 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
     for suffix in (' - Videos', ' - Shorts', ' - Live', ' - Playlists', ' - Releases', ' - Podcasts'):
         if title.endswith(suffix):
             title = title[: -len(suffix)]
-    result = {'kind': 'playlists' if playlists else kind, 'title': title[:200], 'uploader': str(info.get('uploader') or info.get('channel') or '')[:200],
-              'url': target, 'count': len(entries), 'entries': entries}
-    with _lock:
-        _lists[key] = (time.monotonic(), result)
-        if len(entries) < limit:      # everything fits: any larger limit has the same answer
-            _lists[f'{target}|complete'] = _lists[key]
-    return copy.deepcopy(result)
+    return {'kind': 'playlists' if playlists else kind, 'title': title[:200], 'uploader': str(info.get('uploader') or info.get('channel') or '')[:200],
+            'url': target, 'count': len(entries), 'entries': entries}

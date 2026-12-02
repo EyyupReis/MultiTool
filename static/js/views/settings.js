@@ -15,7 +15,7 @@ import {
 } from '../logic/extension.js';
 import { afterDoneLabel, schedulerSummary } from '../logic/scheduler.js';
 import {
-  LANGUAGES, MODELS, PROFILES, VIDEO_FORMATS, VIDEO_HEIGHTS, clampInt, parseExtensions, transcribePayload,
+  FILENAME_STYLES, LANGUAGES, MODELS, PROFILES, SPONSORBLOCK, VIDEO_FORMATS, YOUTUBE_BROWSERS, VIDEO_HEIGHTS, clampInt, parseExtensions, transcribePayload,
 } from '../logic/settings.js';
 import { on, state, updateSettings } from '../state.js';
 import { currentTheme, setTheme } from '../theme.js';
@@ -28,6 +28,9 @@ function save(patch) {
   updateSettings(patch, { silent: true });
   setText(el('settings-save-state'), 'Kaydediliyor…');
 }
+
+const FINE_SWITCHES = [['set-skip-have', 'skip_downloaded'], ['set-list-folder', 'list_subfolder'],
+  ['set-list-number', 'list_numbered'], ['set-embed-meta', 'embed_metadata'], ['set-embed-cover', 'embed_cover']];
 
 function renderModelNote() {
   const model = MODELS.find(m => m.id === el('set-model').value);
@@ -57,6 +60,12 @@ function syncFromSettings() {
   el('set-save-transcript').checked = Boolean(d.save_transcript);
   el('set-save-audio').checked = Boolean(d.save_audio_too);
   el('set-whisper').checked = d.whisper_fallback !== false;
+  setValue('set-yt-browser', d.youtube_browser);
+  setValue('set-yt-delay', d.youtube_delay);
+  setText(el('set-yt-delay-out'), `${d.youtube_delay} sn`);
+  setValue('set-name-style', d.filename_style);
+  setValue('set-sponsor', d.sponsorblock);
+  for (const [id, key] of FINE_SWITCHES) el(id).checked = Boolean(d[key]);
   renderHealthNotes();
   renderSchedulerCard();
   el('set-capture').checked = Boolean(c.enabled);
@@ -213,6 +222,9 @@ async function openExtensionsPage() {
 export function initSettingsView() {
   fillSelect(el('set-video-format'), VIDEO_FORMATS);
   fillSelect(el('set-video-height'), VIDEO_HEIGHTS);
+  fillSelect(el('set-yt-browser'), YOUTUBE_BROWSERS);
+  fillSelect(el('set-name-style'), FILENAME_STYLES);
+  fillSelect(el('set-sponsor'), SPONSORBLOCK);
   fillSelect(el('set-model'), MODELS.map(m => ({ id: m.id, label: `${m.label} (${m.id})` })));
   fillSelect(el('set-language'), LANGUAGES);
   fillSelect(el('set-profile'), PROFILES);
@@ -245,6 +257,16 @@ export function initSettingsView() {
   el('set-save-transcript').addEventListener('change', event => save({ download: { save_transcript: event.target.checked } }));
   el('set-save-audio').addEventListener('change', event => save({ download: { save_audio_too: event.target.checked } }));
   el('set-whisper').addEventListener('change', event => save({ download: { whisper_fallback: event.target.checked } }));
+  el('set-yt-browser').addEventListener('change', event => save({ download: { youtube_browser: event.target.value } }));
+  el('set-yt-delay').addEventListener('input', event => {
+    setText(el('set-yt-delay-out'), `${event.target.value} sn`);
+    save({ download: { youtube_delay: clampInt(event.target.value, 0, 120, 0) } });
+  });
+  el('set-name-style').addEventListener('change', event => save({ download: { filename_style: event.target.value } }));
+  el('set-sponsor').addEventListener('change', event => save({ download: { sponsorblock: event.target.value } }));
+  for (const [id, key] of FINE_SWITCHES) {
+    el(id).addEventListener('change', event => save({ download: { [key]: event.target.checked } }));
+  }
   el('set-folder-pick').addEventListener('click', async () => {
     const button = el('set-folder-pick');
     button.disabled = true;

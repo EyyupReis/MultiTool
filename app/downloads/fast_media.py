@@ -31,9 +31,9 @@ import threading
 import time
 from typing import Any, Callable
 
-from . import captions, ytinfo
+from . import captions, enrich, ytinfo
 from .files import sanitize_filename
-from .segmented import (MIN_SPLIT, STALL_TIMEOUT, DownloadFailed, DownloadStopped, RateLimiter,
+from .segmented import (MIN_SPLIT, STALL_TIMEOUT, BotBlocked, DownloadFailed, DownloadStopped, RateLimiter,
                         SegmentedDownloader, display_segments, Segment)
 
 YOUTUBE_REQUEST = 10 * 1024 * 1024
@@ -192,8 +192,13 @@ def run_fast_media(url: str, page_url: str, media: dict, connections: int, heade
                    limiter: RateLimiter | None = None, limit: RateLimiter | None = None,
                    stall_timeout: float = STALL_TIMEOUT, min_split: int = MIN_SPLIT,
                    extract: Callable[..., dict] | None = None,
-                   ffmpeg: str | None = None) -> FastResult:
-    """Download one page video / audio / transcript; see the module docstring."""
+                   ffmpeg: str | None = None, on_info: Callable[[dict], None] | None = None,
+                   extras: dict | None = None) -> FastResult:
+    """Download one page video / audio / transcript; see the module docstring.
+
+    ``on_info`` gets the page info as soon as it is known; ``extras`` are the
+    :mod:`.enrich` options (tags, chapters, cover).
+    """
     from .media_task import ytdlp_config
 
     extract = extract or ytinfo.extract
@@ -212,6 +217,8 @@ def run_fast_media(url: str, page_url: str, media: dict, connections: int, heade
     info = _extract_patiently(lambda: extract(url, page_url, headers), update, check_stop)
     check_stop()
     title = str(info.get('title') or 'medya')[:200]
+    if on_info:
+        on_info(info)
     result = FastResult(path=None, title=title, info=info)
     if kind == 'transcript':
         files = _captions_patiently(info, title, CAPTION_WAITS, check_stop,
@@ -244,7 +251,10 @@ def run_fast_media(url: str, page_url: str, media: dict, connections: int, heade
                 # Signed stream URLs expired (or were bound to another session): re-extract, keep bytes.
                 expired_once = True
                 update(message='Akış adresleri yenileniyor…')
-                info = extract(url, page_url, headers, refresh=True)
+                try:
+                    info = extract(url, page_url, headers, refresh=True)
+                except ytinfo.BotCheck as exc:
+                    raise BotBlocked(str(exc), permanent=False) from None
                 selected = ytinfo.select_formats(info, config)
                 fresh = {s.format_id: s for s in plan(selected, kind)}
                 streams = [fresh.get(s.format_id, s) for s in streams]
@@ -261,9 +271,11 @@ def run_fast_media(url: str, page_url: str, media: dict, connections: int, heade
             track = _add_transcript(files_found, work_dir, result)
     update(status='merging', message='Akışlar birleştiriliyor (yeniden kodlama yok)…', speed_bps=0,
            eta_seconds=None, active_connections=0)
+    added = enrich.prepare(info, extras or {}, work_dir)
+    check_stop()
     if kind == 'audio':
         stream = streams[0]
-        result.path = _extract_audio(ffmpeg, files[stream.format_id], stream, work_dir, should_stop)
+        result.path = _extract_audio(ffmpeg, files[stream.format_id], stream, work_dir, should_stop, added=added)
         return result
     video = next((s for s in streams if s.role in {'video', 'av'}), None)
     audio = next((s for s in streams if s.role == 'audio'), None)
@@ -271,12 +283,13 @@ def run_fast_media(url: str, page_url: str, media: dict, connections: int, heade
         raise FastPathUnavailable('no-video')
     container = container_for(media.get('video_format', 'auto'), streams)
     inputs = [files[video.format_id]] + ([files[audio.format_id]] if audio else [])
-    result.path, note = _merge(ffmpeg, inputs, container, work_dir, should_stop, subtitles=track)
+    result.path, note = _merge(ffmpeg, inputs, container, work_dir, should_stop, subtitles=track, added=added)
     if note:
         result.note = f'{note} {result.note}'.strip()
     if audio and media.get('also_audio'):
         try:
-            extra = _extract_audio(ffmpeg, files[audio.format_id], audio, work_dir, should_stop, name='ayri-ses')
+            extra = _extract_audio(ffmpeg, files[audio.format_id], audio, work_dir, should_stop, name='ayri-ses',
+                                   added=added)
             result.extras.append((extra, extra.suffix))
             (work_dir / 'ffmpeg.log').unlink(missing_ok=True)
         except DownloadStopped:
@@ -297,6 +310,8 @@ def _extract_patiently(extract: Callable[[], dict], update: Callable[..., None],
     for wait in (*RATE_LIMIT_WAITS, None):
         try:
             return extract()
+        except ytinfo.BotCheck as exc:
+            raise BotBlocked(str(exc), permanent=False) from None
         except ytinfo.NothingOffered as exc:
             raise DownloadFailed(str(exc), permanent=False) from None
         except ValueError:
@@ -469,13 +484,18 @@ def _run_ffmpeg(command: list[str], should_stop: Callable[[], str | None], log: 
 
 def _merge(ffmpeg: str, inputs: list[Path], container: str, work_dir: Path,
            should_stop: Callable[[], str | None],
-           subtitles: tuple[Path, str] | None = None) -> tuple[Path, str]:
-    """Join the streams; ``subtitles`` is ``(srt file, language)`` to embed as a track."""
+           subtitles: tuple[Path, str] | None = None, added: dict | None = None) -> tuple[Path, str]:
+    """Join the streams; ``subtitles`` is ``(srt file, language)`` to embed as a track,
+    ``added`` the files of :func:`.enrich.prepare`."""
     note = ''
     targets = [container] + (['mkv'] if container != 'mkv' else [])
-    # Subtitles must never cost the video: each container is also tried without them.
-    attempts = [(target, subs) for target in targets for subs in ([subtitles, None] if subtitles else [None])]
-    for target, subs in attempts:
+    # Subtitles, cover and chapters must never cost the video: each container is also tried without them.
+    added = {key: value for key, value in (added or {}).items() if value}
+    variants = [(subtitles, added)] if subtitles or added else []
+    if subtitles and added:
+        variants.append((subtitles, {}))
+    attempts = [(target, *variant) for target in targets for variant in [*variants, (None, {})]]
+    for target, subs, files in attempts:
         output = work_dir / f'output.{target}'
         temporary = work_dir / f'output.part.{target}'
         temporary.unlink(missing_ok=True)
@@ -484,6 +504,8 @@ def _merge(ffmpeg: str, inputs: list[Path], container: str, work_dir: Path,
             command += ['-i', str(path)]
         if subs:
             command += ['-i', str(subs[0])]
+        more, flags = enrich.ffmpeg_inputs(files, target, len(inputs) + bool(subs))
+        command += more
         command += ['-map', '0:v:0']
         if len(inputs) > 1:
             command += ['-map', '1:a:0']
@@ -495,6 +517,7 @@ def _merge(ffmpeg: str, inputs: list[Path], container: str, work_dir: Path,
         if subs:
             command += ['-c:s', SUBTITLE_CODECS.get(target, 'srt'),
                         '-metadata:s:s:0', f'language={iso_language(subs[1])}']
+        command += flags
         if target == 'mp4':
             command += ['-movflags', '+faststart'] if sum(p.stat().st_size for p in inputs) < 300 * 1024 ** 2 else []
             command += ['-f', 'mp4']
@@ -515,16 +538,23 @@ def _merge(ffmpeg: str, inputs: list[Path], container: str, work_dir: Path,
 
 
 def _extract_audio(ffmpeg: str, source: Path, stream: Stream, work_dir: Path,
-                   should_stop: Callable[[], str | None], name: str = 'audio') -> Path:
+                   should_stop: Callable[[], str | None], name: str = 'audio', added: dict | None = None) -> Path:
     """The original audio stream in its natural file type (no re-encoding)."""
     extension = audio_extension(stream)
     output = work_dir / f'{name}.{extension}'
     temporary = work_dir / f'{name}.part.{extension}'
     formats = {'m4a': 'ipod', 'opus': 'opus', 'ogg': 'ogg', 'mp3': 'mp3', 'flac': 'flac', 'mka': 'matroska',
                'ac3': 'ac3', 'eac3': 'eac3'}
-    command = [ffmpeg, '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(source),
-               '-map', '0:a:0', '-vn', '-c:a', 'copy', '-f', formats.get(extension, 'matroska'), str(temporary)]
-    code = _run_ffmpeg(command, should_stop, work_dir / 'ffmpeg.log')
+    start = [ffmpeg, '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(source)]
+    more, flags = enrich.ffmpeg_inputs(added or {}, extension, 1)
+    code = 1
+    for inputs, output_flags in ([(more, flags)] if flags else []) + [([], [])]:
+        temporary.unlink(missing_ok=True)
+        command = [*start, *inputs, '-map', '0:a:0', *([] if '-c:v:0' in output_flags else ['-vn']), '-c:a', 'copy',
+                   *output_flags, '-f', formats.get(extension, 'matroska'), str(temporary)]
+        code = _run_ffmpeg(command, should_stop, work_dir / 'ffmpeg.log')
+        if code == 0:
+            break
     if code != 0 or not temporary.is_file() or temporary.stat().st_size == 0:
         temporary.unlink(missing_ok=True)
         if stream.role == 'audio':

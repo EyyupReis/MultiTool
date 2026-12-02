@@ -10,6 +10,7 @@ import {
   LIST_KIND_LABELS, channelTab, filterEntries, listKind, outputsSummary, selectionSummary, waitingText,
 } from '../logic/media.js';
 import { submitCollections } from '../collections.js';
+import { diskState, estimateSize, sizeSummary } from '../logic/group.js';
 import { VIDEO_FORMATS, VIDEO_HEIGHTS } from '../logic/settings.js';
 import { state, updateSettings } from '../state.js';
 import { closeOnBackdrop } from './dialogs.js';
@@ -119,6 +120,8 @@ export function openListDialog(url, { onCreated } = {}) {
   el('ld-quality').value = String(defaults.video_height || 0);
   if (!el('ld-quality').value) el('ld-quality').value = '0';
   el('ld-format').value = VIDEO_FORMATS.some(f => f.id === defaults.video_format) ? defaults.video_format : 'mp4';
+  el('ld-subfolder').checked = defaults.list_subfolder !== false;
+  el('ld-numbered').checked = defaults.list_numbered !== false;
   el('ld-search').value = '';
   folder.reset();
   renderOutputs();
@@ -218,11 +221,26 @@ function drawMore() {
 function renderCount() {
   if (!ctx?.data) return;
   setText(el('ld-count'), selectionSummary(ctx.data.entries, ctx.selected, noun()));
+  renderSize();
   const count = ctx.selected.size;
   setText(el('ld-submit-label'), count ? (noun() === 'video' ? `${count} videoyu indir` : `${count} listeyi indir`) : 'İndir');
   const ready = count > 0 && anyOutput();
   el('ld-submit').disabled = !ready;
   el('ld-queue').disabled = !ready;
+}
+
+/** About how much disk space the ticked videos will take with the chosen outputs. */
+function renderSize() {
+  const node = el('ld-size');
+  const data = ctx?.data;
+  const size = data && data.kind !== 'playlists' ? estimateSize(data.entries, ctx.selected, data.rates, {
+    video: el('ld-video').checked, audio: el('ld-audio').checked, transcript: el('ld-transcript').checked,
+    height: Number(el('ld-quality').value) || 0 }) : null;
+  const text = size ? sizeSummary(size, data.free_bytes) : '';
+  const disk = text ? diskState(size, data.free_bytes) : '';
+  setText(node, text + (disk === 'full' ? ' — diskte yer yok!' : disk === 'tight' ? ' — diske sığmayabilir' : ''));
+  node.dataset.disk = disk;
+  setHidden(node, !text);
 }
 
 function anyOutput() {
@@ -235,6 +253,7 @@ function renderOutputs() {
   setHidden(el('ld-whisper-row'), !el('ld-transcript').checked);
   const summary = outputsSummary({ video, audio: el('ld-audio').checked, transcript: el('ld-transcript').checked,
     height: Number(el('ld-quality').value) || 0 });
+  renderSize();
   setText(el('ld-summary'), summary || 'En az birini seç: video, ses ya da transkript.');
   renderCount();
 }
@@ -271,8 +290,9 @@ async function submit(start) {
       (step, all) => setText(el('ld-submit-label'), `Liste ${step}/${all} okunuyor…`));
     if (ctx === session) el('list-dialog').close();
     if (result.failed.length) toast(`Okunamayan liste: ${result.failed.join(', ')}`, { type: 'error' });
+    const skipped = result.skipped ? ` (${result.skipped} tanesi daha önce indirilmiş, atlandı)` : '';
     const duplicates = result.duplicates ? ` (${result.duplicates} tanesi zaten listedeydi)` : '';
-    toast(`${result.created} video ${start ? 'indirmeye' : 'kuyruğa'} alındı${duplicates}. Klasör: ${result.folder}`,
+    toast(`${result.created} video ${start ? 'indirmeye' : 'kuyruğa'} alındı${duplicates}${skipped}. Klasör: ${result.folder}`,
       { type: 'success' });
     if (result.records?.[0]) handlers.onCreated(result.records[0]);
   } catch (error) {

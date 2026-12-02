@@ -95,3 +95,6 @@ Sözleşme: `docs/ARCHITECTURE.md` sonu, bölüm 1–8. Ajanların son adımlar�
 
 ## v3.4 — kanal/liste simgesi (`browser-extension/lists.js`), `app/api/collections.py`, isteğe bağlı GPU (`engine.speech_device`).
 - Kalan: NVIDIA kitaplıkları (kullanıcı kuracak), gerçek YouTube'da simge yerleşimi, altyazı gömmenin canlı denemesi, Windows.
+
+## v3.5 — 2 Aralık 2026 (ayrıntı: CHANGELOG / VERIFICATION 3.5.0)
+- Kalan: gerçek YouTube'da toplu indirme ve boyut tahmini denemesi (bot doğrulaması kalkınca), Windows.

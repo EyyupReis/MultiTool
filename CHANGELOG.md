@@ -1,5 +1,19 @@
 # Değişiklikler
 
+## MultiTool 3.5.0 — 2 Aralık 2026
+
+- **Kaç tane, kaç GB:** kanal / Shorts / oynatma listesi indirilmeden önce sayı, toplam süre, kaliteye göre yaklaşık boyut,
+  boş disk alanı ve "zaten inmiş" sayısı gösterilir (uzantı paneli, liste penceresi, mini pencere). "Kaç tane?": hepsi ya da en yeni 10–500.
+- **İlerleme ekranı:** liste başlayınca küçük pencere açılır (yüzde, GB, hız, kalan süre, şu an inenler, hatalar). YouTube sayfasındaki
+  MT simgesi ve paneli de ilerlemeyi gösterir; programa bakmak gerekmez. İndirmeler sayfasında liste başına şerit.
+- **"Bot değilim":** doğrulama çıkınca liste toptan hata vermez; videolar sırada bekler (2, 5, 10, 20, 30 dk), sonra önce tek video denenir.
+  "Şimdi dene", isteğe bağlı kendi YouTube oturumun (tarayıcı seçerek) ve videolar arası bekleme ayarı. "Hatalıları dene" düğmesi.
+- **İnce ayarlar kartı:** YouTube oturumu, bekleme, daha önce indirilenleri atla, liste klasörü, sıra numarası, dosya adı biçimi,
+  bilgileri / kapağı dosyaya yazma, SponsorBlock bölümleri.
+- Canlı yayınlar toplu indirmeden kaldırıldı. Sıradaki videolar "watch" yerine gerçek adıyla görünür.
+- **Bellek:** transkript sesi 10 dakikalık parçalarla işlenir; yeterli bellek yoksa model yüklenmez, neden yazılır. Bellek biterse
+  sistem önce transkript işçisini kapatır (terminal yerine).
+
 ## MultiTool 3.4.0 — 2 Aralık 2026
 
 - **Kanal ve liste simgesi (uzantı):** YouTube kanalının başlığında, oynatma listesi sayfasında ve izleme sayfasındaki liste

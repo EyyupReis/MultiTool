@@ -10,7 +10,7 @@ from unittest.mock import patch
 import wave
 
 from app.engine import (
-    JobCancelled, _download, _extract_audio, _read_pcm_audio, _perform, _segment, run_job, validate_options, validate_url,
+    JobCancelled, _download, _extract_audio, _audio_blocks, _perform, _segment, run_job, validate_options, validate_url,
 )
 
 
@@ -26,8 +26,9 @@ class EngineTests(unittest.TestCase):
                 out.setframerate(16000)
                 out.writeframes(struct.pack('<5h', *values))
             with patch('av.open', side_effect=TypeError('metadata_errors unsupported')) as pyav:
-                samples = _read_pcm_audio(path)
+                [(offset, samples)] = _audio_blocks(path)
             pyav.assert_not_called()
+            self.assertEqual(offset, 0.0)
             self.assertEqual(samples.dtype, np.float32)
             np.testing.assert_allclose(samples, np.array(values, dtype=np.float32) / 32768)
 
@@ -41,14 +42,14 @@ class EngineTests(unittest.TestCase):
                 out.writeframes(b'\0' * 100)
             path.write_bytes(path.read_bytes()[:-10])
             with self.assertRaisesRegex(RuntimeError, 'eksik'):
-                _read_pcm_audio(path)
+                list(_audio_blocks(path))
             with wave.open(str(path), 'wb') as out:
                 out.setnchannels(2)
                 out.setsampwidth(2)
                 out.setframerate(8000)
                 out.writeframes(b'\0' * 100)
             with self.assertRaisesRegex(RuntimeError, 'PCM'):
-                _read_pcm_audio(path)
+                list(_audio_blocks(path))
     def test_url_rejects_local_protocol_and_embedded_credentials(self):
         for url in ("file:///etc/passwd", "ftp://host/media", "javascript:alert(1)",
                     "https://user:password@example.org/video", "https://", "https://host:bad/video"):

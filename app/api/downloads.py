@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+import shutil
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -17,7 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import desktop
-from ..downloads import DownloadConflict, DownloadManager, DownloadNotFound
+from ..downloads import DownloadConflict, DownloadManager, DownloadNotFound, estimate
 from ..downloads.batch import PatternError, expand_pattern
 from ..downloads.manager import RefreshFailed
 from ..downloads.media_task import probe_media
@@ -98,7 +99,7 @@ class PickFolderRequest(BaseModel):
 class ListRequest(BaseModel):
     model_config = ConfigDict(extra='ignore')
     url: str = Field(max_length=8192)
-    tab: Literal['all', 'videos', 'shorts', 'streams', 'playlists'] = 'videos'
+    tab: Literal['all', 'videos', 'shorts', 'playlists'] = 'videos'
     limit: int = Field(default=5000, ge=1, le=10000)
     refresh: bool = False
 
@@ -107,6 +108,8 @@ class CollectionItem(BaseModel):
     model_config = ConfigDict(extra='ignore')
     url: str = Field(max_length=8192)
     title: str = Field(default='', max_length=300)
+    duration: float | None = Field(default=None, ge=0, le=10_000_000)
+    short: bool = False
     index: int | None = Field(default=None, ge=1, le=100000)
 
 
@@ -126,6 +129,7 @@ class CollectionRequest(BaseModel):
     video_format: str = 'mp4'
     start: bool = True
     connections: int | None = Field(default=None, ge=1, le=16)
+    skip_downloaded: bool | None = None                      # None = settings
 
 
 class BulkItem(BaseModel):
@@ -194,6 +198,16 @@ class ProbeRequest(BaseModel):
 
 def manager(request: Request) -> DownloadManager:
     return request.app.state.downloads
+
+
+def free_bytes(folder: Path) -> int | None:
+    """Free space of the disk ``folder`` is (or will be) on."""
+    for path in (folder, *folder.parents):
+        try:
+            return shutil.disk_usage(path).free
+        except OSError:
+            continue
+    return None
 
 
 def call(action, *args, **kwargs):
@@ -271,14 +285,14 @@ async def create_collection(body: CollectionRequest, request: Request):
     items = []
     for position, item in enumerate(body.items, 1):
         try:
-            items.append((validate_http_url(item.url), item.title.strip(), item.index or position))
+            items.append((validate_http_url(item.url), item.title.strip(), item.index or position, item.duration, item.short))
         except HTTPException as exc:
             raise HTTPException(422, f'{position}. öğe: {exc.detail}') from None
     return await run_in_threadpool(call, build_collection, manager(request), body, items)
 
 
 def build_collection(downloads: DownloadManager, body: CollectionRequest,
-                     items: list[tuple[str, str, int]]) -> dict[str, Any]:
+                     items: list[tuple[str, str, int, float | None, bool]]) -> dict[str, Any]:
     import uuid
     from ..downloads.files import sanitize_filename
     from ..downloads.manager import clean_target_dir, ensure_writable
@@ -299,13 +313,19 @@ def build_collection(downloads: DownloadManager, body: CollectionRequest,
         media = {'kind': 'transcript', 'audio_format': 'auto', 'video_format': 'auto', 'video_height': 0,
                  'format_id': '', 'subtitles': True, 'whisper_fallback': body.whisper_fallback}
     group_id = str(uuid.uuid4())
-    width = max(3, len(str(max(index for _, _, index in items))))
-    created, duplicates = 0, 0
+    width = max(3, len(str(max(item[2] for item in items))))
+    created, duplicates, skipped = 0, 0, 0
     first: list[dict] = []
-    for url, item_title, index in items:
+    skip = body.skip_downloaded if body.skip_downloaded is not None \
+        else downloads.settings.section('download')['skip_downloaded']
+    for url, item_title, index, duration, short in items:
+        if skip and downloads.archive.has(url, media):
+            skipped += 1
+            continue
         record = downloads.create(
             url=url, mode='media', media=media, source='app', start=body.start, connections=body.connections,
             filename='', target_dir=folder, name_prefix=f'{index:0{width}d} - ' if body.numbered else '',
+            title=item_title, duration=duration, short=short,
             group={'id': group_id, 'title': title[:200], 'index': index, 'total': len(items)})
         if record.pop('duplicate'):
             duplicates += 1
@@ -313,8 +333,8 @@ def build_collection(downloads: DownloadManager, body: CollectionRequest,
             created += 1
             if len(first) < 3:
                 first.append(record)
-    return {'created': created, 'duplicates': duplicates, 'folder': folder, 'group_id': group_id,
-            'records': first}
+    return {'created': created, 'duplicates': duplicates, 'skipped': skipped, 'folder': folder,
+            'group_id': group_id if created else None, 'records': first}
 
 
 @router.post('/api/downloads/bulk')
@@ -368,10 +388,56 @@ async def stop_queue(request: Request):
     return manager(request).stop_queue()
 
 
+@router.post('/api/downloads/retry-failed')
+async def retry_failed(request: Request):
+    return await run_in_threadpool(call, manager(request).retry_failed)
+
+
+@router.get('/api/downloads/groups')
+async def list_groups(request: Request):
+    """Progress of every playlist / channel in the list."""
+    return await run_in_threadpool(manager(request).groups)
+
+
+@router.get('/api/downloads/groups/{group_id}')
+async def group_progress(group_id: str, request: Request):
+    return await run_in_threadpool(call, manager(request).group_summary, group_id)
+
+
+@router.post('/api/downloads/groups/{group_id}/window')
+async def group_window(group_id: str, request: Request):
+    await run_in_threadpool(call, manager(request).group_summary, group_id)
+    return {'opened': await run_in_threadpool(desktop.open_group_window, group_id)}
+
+
+@router.post('/api/downloads/groups/{group_id}/reveal')
+async def group_reveal(group_id: str, request: Request):
+    summary = await run_in_threadpool(call, manager(request).group_summary, group_id)
+    folder = Path(summary['folder'])
+    if not folder.is_dir():
+        raise HTTPException(404, 'Klasör taşınmış veya silinmiş.')
+    try:
+        desktop.open_path(folder)
+    except OSError:
+        raise HTTPException(500, 'Klasör açılamadı.') from None
+    return {'opened': True}
+
+
 @router.post('/api/downloads/groups/{group_id}/{action}')
-async def group_action(group_id: str, action: Literal['pause', 'resume', 'cancel'], request: Request):
-    """Pause / resume / cancel a whole playlist or channel."""
+async def group_action(group_id: str, action: Literal['pause', 'resume', 'cancel', 'retry'], request: Request):
+    """Pause / resume / cancel a whole playlist or channel; ``retry`` its failed videos."""
     return await run_in_threadpool(call, manager(request).group_action, group_id, action)
+
+
+@router.get('/api/youtube')
+async def youtube_status(request: Request):
+    """State of YouTube's "not a bot" check for this connection."""
+    return manager(request).youtube_status()
+
+
+@router.post('/api/youtube/retry')
+async def youtube_retry(request: Request):
+    return await run_in_threadpool(manager(request).youtube_retry)
 
 
 @router.get('/api/stats')
@@ -464,14 +530,15 @@ async def pick_folder(body: PickFolderRequest, request: Request):
 
 
 @router.post('/api/media/list')
-async def list_media(body: ListRequest):
+async def list_media(body: ListRequest, request: Request):
     """Videos of a playlist / channel (flat, fast): ``{kind,title,uploader,url,count,entries}``."""
     from ..downloads import ytinfo
 
     url = validate_http_url(body.url)
     try:
-        return await asyncio.wait_for(run_in_threadpool(ytinfo.list_entries, url, tab=body.tab, limit=body.limit,
+        data = await asyncio.wait_for(run_in_threadpool(ytinfo.list_entries, url, tab=body.tab, limit=body.limit,
                                                         refresh=body.refresh), LIST_TIMEOUT)
+        return {**data, 'rates': estimate.rates(), 'free_bytes': free_bytes(manager(request).download_folder())}
     except asyncio.TimeoutError:
         raise HTTPException(504, 'Liste zamanında okunamadı; daha küçük bir sınırla yeniden dene.') from None
     except ValueError as exc:

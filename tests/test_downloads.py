@@ -86,7 +86,7 @@ class ManagerTests(unittest.TestCase):
                                          'started_at', 'elapsed_seconds', 'average_speed_bps', 'fragments',
                                          'checksum', 'scan',
                                          # v3.2
-                                         'awaiting_folder', 'extra_files', 'group', 'transcript_job'})
+                                         'awaiting_folder', 'extra_files', 'group', 'transcript_job', 'waiting_for'})
             self.assertIsNotNone(done['started_at'])
             self.assertGreater(done['elapsed_seconds'], 0)
             self.assertGreater(done['average_speed_bps'], 0)

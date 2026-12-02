@@ -39,6 +39,31 @@ export const VIDEO_HEIGHTS = [
   { id: 360, label: '360p' },
 ];
 
+/** Whose YouTube session may be used (opt-in); the server reads it only for youtube.com. */
+export const YOUTUBE_BROWSERS = [
+  { id: 'none', label: 'Oturumsuz (varsayılan)' },
+  { id: 'brave', label: 'Brave' },
+  { id: 'brave-origin', label: 'Brave Origin' },
+  { id: 'chrome', label: 'Chrome' },
+  { id: 'chromium', label: 'Chromium' },
+  { id: 'edge', label: 'Edge' },
+  { id: 'firefox', label: 'Firefox' },
+  { id: 'vivaldi', label: 'Vivaldi' },
+  { id: 'opera', label: 'Opera' },
+];
+
+export const FILENAME_STYLES = [
+  { id: 'title', label: 'Başlık' },
+  { id: 'channel_title', label: 'Kanal - Başlık' },
+  { id: 'date_title', label: 'Tarih Başlık' },
+  { id: 'title_id', label: 'Başlık [video kimliği]' },
+];
+
+export const SPONSORBLOCK = [
+  { id: 'off', label: 'Kapalı' },
+  { id: 'mark', label: 'Bölüm olarak işaretle' },
+];
+
 export const DEFAULT_SETTINGS = Object.freeze({
   transcribe: { model: 'small', language: 'tr', transcription_profile: 'lecture', hotwords: '' },
   download: {
@@ -46,7 +71,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     video_format: 'mp4', video_height: 0, speed_limit_kbps: 0, sort_into_folders: false,
     notify_on_complete: true, scan_with_clamav: false, monitor_clipboard: true,
     folder: '', ask_folder: true, last_folder: '', save_transcript: false, save_audio_too: false,
-    whisper_fallback: true,
+    whisper_fallback: true, youtube_browser: 'none', youtube_delay: 0, skip_downloaded: true,
+    list_subfolder: true, list_numbered: true, filename_style: 'title', embed_metadata: true,
+    embed_cover: false, sponsorblock: 'off',
   },
   capture: { enabled: true, min_size_mb: 1, skip_extensions: ['html', 'htm', 'php', 'json', 'xml', 'txt'] },
   ui: { theme: 'dark', last_view: 'downloads', show_progress_window: true, close_window_on_complete: false },

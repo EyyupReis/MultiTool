@@ -3,6 +3,7 @@
 
 import { get } from '../api.js';
 import { byId, h, icon, setHidden, setIcon, setText } from '../dom.js';
+import { initBulkStrip } from '../components/bulk-strip.js';
 import { openChecksumDialog, syncChecksum } from '../components/checksum-dialog.js';
 import { openDownloadDialog, prefetchProbe } from '../components/download-dialog.js';
 import { openListDialog } from '../components/list-dialog.js';
@@ -450,6 +451,7 @@ export function initDownloadsView() {
   };
   byId('add-url').addEventListener('input', prefetch);
   byId('add-url').addEventListener('paste', prefetch);
+  initBulkStrip({ refreshSoon });
   initDownloadsTools({
     addFlow,
     refreshSoon,

@@ -72,11 +72,11 @@ test('channel / playlist button: one request with the section that is open', asy
   const start = (href, extra) => message({type: 'mt:list-start', href, ...extra}, on(href));
   const reply = await start('https://www.youtube.com/@kanal/shorts', {tab: 'shorts', output: 'audio', height: 720});
   assert.equal(reply.id, 'c1');
-  assert.deepEqual(jobs[0], {url: 'https://www.youtube.com/@kanal', tab: 'shorts', output: 'audio', video_height: 720});
+  assert.deepEqual(jobs[0], {url: 'https://www.youtube.com/@kanal', tab: 'shorts', output: 'audio', video_height: 720, limit: 0});
   await start('https://www.youtube.com/watch?v=aaaaaaaaaaa&list=PLabc&index=2', {output: 'transcript'});
-  assert.deepEqual(jobs[1], {url: 'https://www.youtube.com/playlist?list=PLabc', tab: 'all', output: 'transcript', video_height: 0});
+  assert.deepEqual(jobs[1], {url: 'https://www.youtube.com/playlist?list=PLabc', tab: 'all', output: 'transcript', video_height: 0, limit: 0});
   await start('https://www.youtube.com/channel/UCx/about', {tab: 'zzz', output: 'rm -rf', height: 1e9});
-  assert.deepEqual(jobs[2], {url: 'https://www.youtube.com/channel/UCx', tab: 'all', output: 'video', video_height: 8640});
+  assert.deepEqual(jobs[2], {url: 'https://www.youtube.com/channel/UCx', tab: 'all', output: 'video', video_height: 8640, limit: 0});
   for (const href of ['https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://www.youtube.com/watch?v=a&list=RDabc',
     'https://www.youtube.com/playlist?list=WL', 'https://www.youtube.com/', 'https://www.youtube.com/feed/subscriptions']) {
     assert.match((await start(href)).error, /liste/, href);
@@ -87,6 +87,28 @@ test('channel / playlist button: one request with the section that is open', asy
   const other = await message({type: 'mt:list-start', href: 'https://evil.example/@kanal'},
     sender({tab: {id: 3, url: 'https://evil.example/@kanal'}, url: 'https://evil.example/@kanal', frameId: 0}));
   assert.match(other.error, /liste/);
+});
+
+test('list panel: preview before downloading, progress actions on the groups of the job', async () => {
+  const seen = [];
+  const job = {id: 'c1', status: 'done', groups: ['g1', 'g2'], progress: {status: 'active'}};
+  const act = (name) => (body) => { seen.push(name); return {json: {changed: 1, total: 1}}; };
+  const {message} = setup({
+    'POST /api/collections/preview': (body) => { seen.push(body); return {status: 202, json: {id: 'p1', status: 'listing'}}; },
+    'GET /api/collections/c1': () => ({json: job}),
+    'POST /api/downloads/groups/g1/pause': act('g1 pause'),
+    'POST /api/downloads/groups/g2/pause': act('g2 pause'),
+  });
+  const on = (href) => sender({tab: {id: 3, url: href}, url: 'https://www.youtube.com/', frameId: 0});
+  const send = (body, href = 'https://www.youtube.com/@kanal/shorts') => message({href, ...body}, on(href));
+  assert.equal((await send({type: 'mt:list-preview', tab: 'shorts', limit: 25})).id, 'p1');
+  assert.deepEqual(seen.shift(), {url: 'https://www.youtube.com/@kanal', tab: 'shorts', limit: 25});
+  await send({type: 'mt:list-preview', tab: 'streams', limit: -4});
+  assert.deepEqual(seen.shift(), {url: 'https://www.youtube.com/@kanal', tab: 'all', limit: 0}, 'live streams are gone');
+  assert.match((await send({type: 'mt:list-preview'}, 'https://www.youtube.com/watch?v=aaaaaaaaaaa')).error, /liste/);
+  assert.equal((await send({type: 'mt:list-action', id: 'c1', action: 'pause'})).id, 'c1');
+  assert.deepEqual(seen, ['g1 pause', 'g2 pause']);
+  assert.match((await send({type: 'mt:list-action', id: 'c1', action: 'window'})).error, /istek/);
 });
 
 test('overlay transcribe posts /api/transcribe without a model (server decides)', async () => {

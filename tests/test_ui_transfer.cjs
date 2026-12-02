@@ -5,6 +5,7 @@
 // app data or third-party dependencies. Run: node tests/test_ui_transfer.cjs
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -613,7 +614,7 @@ test('v3.2 media helpers: list URLs, outputs, folder labels and collection body'
   assert.equal(m.outputsSummary({}), '');
   const body = m.collectionBody({ entries, selected, title: 'L', targetDir: '/x', video: false, audio: true,
     transcript: true, whisper: true, height: 720, start: false });
-  assert.deepEqual(body.items, [{ url: 'u1', title: 'İlk Şarkı', index: 1 }, { url: 'u3', title: 'Üçüncü', index: 3 }]);
+  assert.deepEqual(body.items, [{ url: 'u1', title: 'İlk Şarkı', index: 1, duration: 120 }, { url: 'u3', title: 'Üçüncü', index: 3 }]);
   assert.equal(body.whisper_fallback, true);
   assert.equal(body.start, false);
   assert.equal(body.video_height, 720);
@@ -623,6 +624,57 @@ test('v3.2 media helpers: list URLs, outputs, folder labels and collection body'
   assert.deepEqual(m.extraLabels({ extra_files: [{ name: 'a.tr.srt', path: '/p/a.tr.srt' }, { name: 'a.m4a' }] }).map(x => x.label), ['SRT', 'M4A']);
   assert.equal(m.waitingText('Bekle…', 0, 3500), 'Bekle… 3 sn');
   assert.equal(m.waitingText('Bekle…', 0, 200), 'Bekle…');
+});
+
+test('v3.5 list size and progress texts', async () => {
+  const g = await load('logic/group.js');
+  const GB = 1024 ** 3;
+  const rates = { video: { 0: [8e6, 16e6], 1080: [2e6, 4e6], 720: [1e6, 2e6], 360: [4e5, 8e5] }, audio: [1.2e5, 1.6e5],
+    transcript_bytes: 60000, unknown_seconds: 600, short_seconds: 40 };
+  const entries = [{ url: 'a', duration: 1000 }, { url: 'b', duration: 500 }, { url: 's', short: true }];
+  const size = (urls, options) => g.estimateSize(entries, new Set(urls), rates, options);
+  assert.deepEqual(size(['a', 'b'], { video: true, height: 1080 }), { low: 375e6, high: 750e6, seconds: 1500, unknown: 0 });
+  assert.equal(size(['a'], { video: true, height: 900 }).low, 125e6, 'next quality below');
+  assert.equal(size(['a'], { video: true, height: 144 }).low, 5e7, 'smallest known quality');
+  assert.equal(size(['a'], { video: true, height: 0 }).low, 1e9, 'best quality');
+  assert.equal(size(['s'], { video: true, height: 0 }).high, 2e7, 'shorts: 40 s of at most 1080p');
+  assert.equal(size(['a', 's'], { video: true, height: 1080 }).seconds, 1040, 'not the length of long videos');
+  assert.equal(size([], { video: true }).high, 0);
+  assert.equal(g.estimateSize(entries, new Set(['a']), undefined, { video: true }).high, 0, 'older server');
+  assert.equal(g.sizeRange([1.5 * GB, 3 * GB]), '≈ 1,5 – 3 GB');
+  assert.equal(g.sizeRange([0, 0]), '');
+  assert.match(g.sizeSummary({ low: GB, high: 2 * GB, seconds: 3600 }, 50 * GB), /^Toplam boyut ≈ 1 – 2 GB · .* · diskte 50 GB boş$/);
+  assert.deepEqual([g.diskState({ low: 5, high: 9 }, 4), g.diskState({ low: 3, high: 9 }, 4), g.diskState({ low: 1, high: 2 }, 4),
+    g.diskState({ low: 5, high: 9 }, null)], ['full', 'tight', '', '']);
+  const group = { title: 'Kanal', total: 12, kind: 'video', status: 'active', percent: 42, estimated: true, eta_seconds: 90,
+    downloaded_bytes: GB, total_bytes: 2 * GB, waiting_for: '', counts: { completed: 4, running: 3, waiting: 3, paused: 0, failed: 0, cancelled: 2 } };
+  assert.equal(g.groupCount(group), '4 / 10 video bitti');
+  assert.equal(g.groupBytes(group), '1 GB / ≈ 2 GB');
+  assert.equal(g.groupEta(group), '≈ 1 dk 30 sn kaldı');
+  assert.equal(g.groupEta({ ...group, status: 'paused' }), '');
+  assert.deepEqual(g.groupChips(group).map(x => x.text), ['3 iniyor', '3 sırada', '4 bitti', '2 iptal']);
+  assert.equal(g.groupStatus(group).tone, 'accent');
+  assert.equal(g.groupStatus({ ...group, waiting_for: 'bot' }).text, 'YouTube bekleniyor');
+  assert.match(g.botText(125), /2 dk 5 sn sonra/);
+  assert.match(g.botText(0), /şimdi bir video deneniyor/);
+  assert.equal(g.currentLine({ status: 'downloading', total_bytes: 100, downloaded_bytes: 50, speed_bps: 0 }).startsWith('%50'), true);
+});
+
+test('v3.5 list progress window and fine settings are wired', async () => {
+  const html = fs.readFileSync(path.join(STATIC, '../mini.html'), 'utf8');
+  const code = fs.readFileSync(path.join(STATIC, 'mini/group.js'), 'utf8');
+  const ids = code.match(/for \(const id of \[([\s\S]*?)\]\) el\[id\]/)[1].match(/'([^']+)'/g).map(x => x.slice(1, -1));
+  for (const id of ids) assert.ok(html.includes(`id="gr-${id}"`), `gr-${id}`);
+  assert.match(fs.readFileSync(path.join(STATIC, 'mini/shared.js'), 'utf8'), /screen-group/);
+  const page = fs.readFileSync(path.join(STATIC, '../index.html'), 'utf8');
+  for (const id of ['bot-banner', 'bot-title', 'bot-info', 'bot-browser', 'bot-retry', 'grp-list', 'dl-retry-all', 'dl-retry-count', 'ld-size',
+    'set-yt-browser', 'set-yt-delay', 'set-yt-delay-out', 'set-skip-have', 'set-list-folder', 'set-list-number', 'set-name-style',
+    'set-embed-meta', 'set-embed-cover', 'set-sponsor']) assert.equal(page.split(`id="${id}"`).length, 2, id);
+  const { DEFAULT_SETTINGS, YOUTUBE_BROWSERS, FILENAME_STYLES, SPONSORBLOCK } = await load('logic/settings.js');
+  const server = fs.readFileSync(path.join(__dirname, '../app/settings.py'), 'utf8')
+    + fs.readFileSync(path.join(__dirname, '../app/sources.py'), 'utf8');
+  for (const item of [...YOUTUBE_BROWSERS, ...FILENAME_STYLES, ...SPONSORBLOCK]) assert.ok(server.includes(`'${item.id}'`), item.id);
+  assert.equal(DEFAULT_SETTINGS.download.youtube_browser, 'none', 'opt-in');
 });
 
 test('channel playlists: tab of a link, one collection per playlist, failures reported', async () => {

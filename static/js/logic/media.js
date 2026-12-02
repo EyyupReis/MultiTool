@@ -33,7 +33,6 @@ export const CHANNEL_TABS = [
   { id: 'all', label: 'Tümü' },
   { id: 'videos', label: 'Videolar' },
   { id: 'shorts', label: 'Shorts' },
-  { id: 'streams', label: 'Canlı yayınlar' },
   { id: 'playlists', label: 'Oynatma listeleri' },
 ];
 
@@ -41,7 +40,7 @@ export const CHANNEL_TABS = [
 export function channelTab(url) {
   const tab = CHANNEL_PATH.exec(parse(url)?.pathname || '')?.[3] || '';
   if (['playlists', 'releases', 'podcasts'].includes(tab)) return 'playlists';
-  return ['videos', 'shorts', 'streams'].includes(tab) ? tab : 'all';
+  return ['videos', 'shorts'].includes(tab) ? tab : 'all';
 }
 
 /** "~/İndirilenler" style label of a folder path; '' → the default folder label. */
@@ -125,7 +124,8 @@ export function collectionBody({ entries, selected, title, targetDir, subfolder 
   start = true }) {
   const items = [];
   entries.forEach((entry, index) => {
-    if (selected.has(entry.url)) items.push({ url: entry.url, title: entry.title || '', index: index + 1 });
+    if (selected.has(entry.url)) items.push({ url: entry.url, title: entry.title || '', index: index + 1,
+      ...(Number(entry.duration) > 0 ? { duration: Number(entry.duration) } : {}), ...(entry.short ? { short: true } : {}) });
   });
   return {
     items, title: title || 'Liste', target_dir: targetDir || '', subfolder, numbered,

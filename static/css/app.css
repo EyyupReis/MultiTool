@@ -1247,3 +1247,20 @@ progress.bar-thin { height: 6px; }
 .setting-value { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-text); font-weight: 600; font-size: 13px; white-space: nowrap; }
 .setting-value .i { width: 15px; height: 15px; }
 .sched-body.is-off { opacity: 0.5; }
+
+/* v3.5: list size, YouTube check banner, list progress strip */
+.ld-size { margin: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ld-size[data-disk="tight"] { color: var(--warning); }
+.ld-size[data-disk="full"] { color: var(--danger); }
+.bot-banner { background: var(--warning-soft); border-color: color-mix(in srgb, var(--warning) 40%, var(--border)); flex-wrap: wrap; }
+.bot-banner .banner-icon { background: var(--warning); color: #1b1300; }
+.bot-banner .banner-text { flex: 1 1 320px; }
+.bot-session { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.grp-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
+.grp { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.grp-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.grp-name { flex: 0 1 auto; min-width: 60px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-info { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.grp-actions { display: flex; gap: 2px; flex: none; margin-left: auto; }
+.grp-bar { margin-top: 8px; height: 6px; border-radius: 999px; background: var(--track, var(--surface-3)); overflow: hidden; }
+.grp-fill { height: 100%; width: 0; border-radius: inherit; background: var(--grad); transition: width 400ms var(--ease); }

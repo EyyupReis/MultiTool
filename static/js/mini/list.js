@@ -6,7 +6,9 @@ import { post } from '../api.js';
 import { submitCollections } from '../collections.js';
 import { byId, h, setHidden, setText } from '../dom.js';
 import { CHANNEL_TABS, LIST_KIND_LABELS, channelTab, listKind, outputsSummary, waitingText } from '../logic/media.js';
+import { diskState, estimateSize, sizeSummary } from '../logic/group.js';
 import { VIDEO_FORMATS, VIDEO_HEIGHTS } from '../logic/settings.js';
+import { startGroup } from './group.js';
 import { closeWindow, pickFolder, settings, shortFolder, showMessage, showScreen } from './shared.js';
 
 const MAX_ENTRIES = 10000;
@@ -37,7 +39,10 @@ export function startList(url) {
     const outputs = { video: el.video.checked, audio: el.audio.checked, transcript: el.transcript.checked,
       height: Number(el.quality.value) || 0 };
     setHidden(el['quality-row'], !outputs.video);
-    setText(el.summary, outputsSummary(outputs) || 'En az birini seç: video, ses ya da transkript.');
+    const size = data ? estimateSize(data.entries, new Set(data.entries.map(entry => entry.url)), data.rates, outputs) : null;
+    const sizeText = size && data.kind !== 'playlists' ? sizeSummary(size, data.free_bytes) : '';
+    setText(el.summary, [outputsSummary(outputs) || 'En az birini seç: video, ses ya da transkript.', sizeText].filter(Boolean).join(' '));
+    el.summary.dataset.disk = sizeText ? diskState(size, data.free_bytes) : '';
     setText(el.folder, shortFolder(folder) || 'İndirilenler');
     el.folder.title = folder;
     const ready = !busy && Boolean(data?.entries.length) && (outputs.video || outputs.audio || outputs.transcript);
@@ -109,9 +114,15 @@ export function startList(url) {
         videoFormat: VIDEO_FORMATS.some(f => f.id === prefs.video_format) ? prefs.video_format : 'mp4',
       }, (step, all) => setText(el.sub, `Liste ${step}/${all} okunuyor…`));
       const failed = result.failed.length ? ` Okunamayan: ${result.failed.join(', ')}.` : '';
+      const skipped = result.skipped ? ` ${result.skipped} tanesi daha önce indirilmiş, atlandı.` : '';
       const twice = result.duplicates ? ` ${result.duplicates} tanesi zaten listedeydi.` : '';
+      if (start && result.group_id && data.kind !== 'playlists') {
+        history.replaceState(null, '', `/mini?group=${encodeURIComponent(result.group_id)}`);
+        startGroup({ group: result.group_id });
+        return;
+      }
       showMessage(start ? 'İndirme başladı' : 'Kuyruğa eklendi',
-        `${result.created} video · ${shortFolder(result.folder)}.${twice}${failed} İlerleme ana penceredeki İndirmeler bölümünde.`);
+        `${result.created} video · ${shortFolder(result.folder)}.${twice}${skipped}${failed} İlerleme ana penceredeki İndirmeler bölümünde.`);
       post('/api/app/open', { view: 'downloads' }).catch(() => {});
     } catch (error) {
       setText(el.error, error.message || 'Liste eklenemedi.');

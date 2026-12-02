@@ -334,8 +334,8 @@ Tamamlanınca `notify_on_complete` → `notify-send` (Linux) bildirimi.
 - `POST /api/system/pick-folder` `{initial,title}` → `{path|null, available}` (kdialog/zenity/yad, PowerShell, osascript).
 - `POST /api/media/probe` ek alanlar: `is_list`, `list_kind`, `list_url`, `playlist_url`, `has_captions`,
   `captions`, `thumbnail`, `uploader`. Bilinen sitelerde HEAD atlanır; bilgi 25 dk önbellekte (`ytinfo`).
-- `POST /api/media/list` `{url, tab: videos|shorts|streams, limit}` → `{kind,title,uploader,url,count,entries}`;
-  kanallar UULF/UUSH/UULV yükleme listesinden okunur.
+- `POST /api/media/list` `{url, tab: videos|shorts, limit}` → `{kind,title,uploader,url,count,entries}`;
+  kanallar UULF/UUSH yükleme listesinden okunur.
 - `POST /api/downloads/collection` → listedeki her öğe için kayıt (alt klasör, `NNN - ` öneki, `group`).
 - **Hızlı yol** (`downloads/fast_media.py`): önbellekteki bilgiden çevrimdışı biçim seçimi, `available_at`
   beklemesi, akışlar paralel `SegmentedDownloader` (`max_request` 10 MB, `state_key` = video:biçim:boyut),
@@ -348,5 +348,16 @@ Tamamlanınca `notify_on_complete` → `notify-send` (Linux) bildirimi.
   `awaiting_folder` olur; biri için `POST /{id}/folder` hepsine uygulanır. `start:false` olanlar kuyrukta kalır.
 - `POST /api/downloads/{id}/resume` klasör bekleyen kayıtta 409 döner.
 - `POST /api/downloads/groups/{group_id}/{pause|resume|cancel}` → `{changed,total}`.
-- `POST /api/media/list` `tab`: `all|videos|shorts|streams`.
+- `POST /api/media/list` `tab`: `all|videos|shorts|playlists` (canlı yayınlar 3.5'te kaldırıldı).
 - Biçim: `media.format_sort()` (`res:N`, kısa kenar); seçicide yükseklik süzgeci yoktur.
+
+# v3.5 — sözleşme eki
+
+- `POST /api/collections/preview {url,tab,limit}` → iş; `ready` olunca `count, estimate, have, free_bytes`. `limit` 0 = hepsi, N = en yeni N.
+- `GET /api/collections/{id}` ek: `groups, skipped, progress` (grupların birleşik özeti).
+- `GET /api/downloads/groups`, `GET …/groups/{id}`, `POST …/groups/{id}/{pause|resume|cancel|retry|window|reveal}`,
+  `POST /api/downloads/retry-failed`, `GET /api/youtube`, `POST /api/youtube/retry`.
+- `POST /api/media/list` ek: `rates`, `free_bytes`. `POST /api/downloads/collection` ek: öğe `duration, short`; `skip_downloaded`; yanıt `skipped, group_id`.
+- Kayıt ek alanı `waiting_for` (`'bot'` | `''`). Pencere: `/mini?group=`, `/mini?collection=`.
+- Modüller: `downloads/estimate.py` (boyut), `downloads/archive.py` (inenler), `downloads/enrich.py` (etiket, kapak, SponsorBlock),
+  `app/memory.py` (bellek koruması); bot doğrulaması beklemesi `ytinfo.py` + `manager._bot_blocked`.
