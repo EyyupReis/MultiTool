@@ -92,3 +92,6 @@ Sözleşme: `docs/ARCHITECTURE.md` sonu, bölüm 1–8. Ajanların son adımlar�
 ## v3.3 — 2 Aralık 2026
 - Ayrıntı: CHANGELOG 3.3.0 ve VERIFICATION 3.3.0. Yedek: `~/.local/share/multitool-yedek/` ve gizli GitHub deposu.
 - 3.3.1: MT düğmesi, kanal oynatma listeleri, mini pencerede liste. Kalan: 429 kalkınca gerçek altyazı gömme denemesi; Windows.
+
+## v3.4 — kanal/liste simgesi (`browser-extension/lists.js`), `app/api/collections.py`, isteğe bağlı GPU (`engine.speech_device`).
+- Kalan: NVIDIA kitaplıkları (kullanıcı kuracak), gerçek YouTube'da simge yerleşimi, altyazı gömmenin canlı denemesi, Windows.

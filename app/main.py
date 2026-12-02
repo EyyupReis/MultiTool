@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import VERSION, clipboard, desktop
 from .api import downloads, jobs, network as network_api, scheduler as scheduler_api, system
+from .api import collections as collections_api
 from .downloads import DownloadManager, ytinfo
 from .downloads.stats import StatsStore
 from .paths import data_directory
@@ -70,6 +71,7 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.store = store
     app.state.downloads = manager
+    app.state.collections = collections_api.CollectionJobs(manager, settings)
     app.state.scheduler = scheduler
     app.state.clipboard = monitor
     store.start()
@@ -90,6 +92,7 @@ app.add_middleware(LocalSecurityMiddleware)
 app.include_router(system.router)
 app.include_router(jobs.router)
 app.include_router(downloads.router)
+app.include_router(collections_api.router)
 app.include_router(network_api.router)
 app.include_router(scheduler_api.router)
 class RevalidatedStaticFiles(StaticFiles):

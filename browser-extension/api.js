@@ -213,6 +213,8 @@ export function createApi({
     openApp: (body = {}) => request('/api/app/open', {method: 'POST', body}),
     // v3.1
     bulk: (body) => request('/api/downloads/bulk', {method: 'POST', body, timeoutMs: 60000}),
+    startCollection: (body) => request('/api/collections', {method: 'POST', body, timeoutMs: 15000}),
+    collectionStatus: (id) => request(`/api/collections/${encodeURIComponent(id)}`, {launch: false, timeoutMs: 10000}),
     refreshDownload: (id, body) =>
       request(`/api/downloads/${encodeURIComponent(id)}/refresh`, {method: 'POST', body, timeoutMs: 30000}),
     openWindow: (id) => request(`/api/downloads/${encodeURIComponent(id)}/window`, {method: 'POST', body: {}}),

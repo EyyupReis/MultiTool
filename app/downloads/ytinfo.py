@@ -558,7 +558,9 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
     key = f'{target}|{limit}'
     if not refresh:
         with _lock:
-            hit = _fresh(_lists.get(key), LIST_TTL)
+            hit = _fresh(_lists.get(key), LIST_TTL) or _fresh(_lists.get(f'{target}|complete'), LIST_TTL)
+            if hit and hit['count'] > limit:
+                hit = None
         if hit:
             return copy.deepcopy(hit)
     route, proxy = network.route_for(target)
@@ -601,4 +603,6 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
               'url': target, 'count': len(entries), 'entries': entries}
     with _lock:
         _lists[key] = (time.monotonic(), result)
+        if len(entries) < limit:      # everything fits: any larger limit has the same answer
+            _lists[f'{target}|complete'] = _lists[key]
     return copy.deepcopy(result)

@@ -1,5 +1,13 @@
 # Değişiklikler
 
+## MultiTool 3.4.0 — 2 Aralık 2026
+
+- **Kanal ve liste simgesi (uzantı):** YouTube kanalının başlığında, oynatma listesi sayfasında ve izleme sayfasındaki liste
+  panelinde "MT … tümünü indir". Açık bölüme göre (Uzun videolar / Shorts / Canlı / Oynatma listeleri / Tümü) tek tıkla
+  Video, Ses ya da Transkript; önce klasör sorulur. Sonsuz karışımlar (RD) ve özel listelerde (WL, LL) görünmez.
+- Yeni API: `POST /api/collections`, `GET /api/collections/{id}`. Süren / başlamamış canlı yayınlar atlanır.
+- **Transkript:** NVIDIA kitaplıkları kuruluysa ekran kartı kullanılır, yoksa ya da kart hata verirse işlemci.
+
 ## MultiTool 3.3.2 — 2 Aralık 2026
 
 - **Doğru video:** YouTube'da sayfa yenilenmeden başka videoya geçilince MT ilk açılan videonun kalitelerini gösteriyor (ve onu

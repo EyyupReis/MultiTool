@@ -338,34 +338,88 @@ def _perform(job: dict, folder: Path, update: Callable) -> dict:
         update(**fields)
     model_path = ensure_model(options["model"], model_directory(), model_update)
     update(status="loading_model", progress=44, download=None,
-           message="Model indirildi. CPU belleğine yükleniyor; bu aşama internet gerektirmez.")
-    from faster_whisper import WhisperModel
+           message="Model indirildi. Belleğe yükleniyor; bu aşama internet gerektirmez.")
 
-    model = WhisperModel(
-        model_path, device="cpu", compute_type="int8", local_files_only=True,
-        cpu_threads=min(8, max(1, (os.cpu_count() or 2) - 1)), num_workers=1,
-    )
-    update(status="transcribing", progress=45, message="Konuşma yazıya dökülüyor…")
-    segments, info = model.transcribe(
-        _read_pcm_audio(audio_path), language=None if options["language"] == "auto" else options["language"],
-        task="transcribe", beam_size=5, word_timestamps=True,
-        vad_filter=options["transcription_profile"] == "lecture",
-        vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 750},
-        condition_on_previous_text=False, hotwords=options["hotwords"] or None,
-        hallucination_silence_threshold=2,
-    )
-    result_segments = []
-    for segment in segments:
-        item = _segment(segment)
-        if item["text"]:
-            result_segments.append(item)
-        update(status="transcribing", progress=round(min(99, 45 + (segment.end / duration) * 54), 1),
-               message="Konuşma yazıya dökülüyor…", segments=result_segments[:],
-               language=info.language, duration=duration)
+    def transcribe(model):
+        update(status="transcribing", progress=45, message="Konuşma yazıya dökülüyor…")
+        segments, info = model.transcribe(
+            _read_pcm_audio(audio_path), language=None if options["language"] == "auto" else options["language"],
+            task="transcribe", beam_size=5, word_timestamps=True,
+            vad_filter=options["transcription_profile"] == "lecture",
+            vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 750},
+            condition_on_previous_text=False, hotwords=options["hotwords"] or None,
+            hallucination_silence_threshold=2,
+        )
+        result_segments = []
+        for segment in segments:
+            item = _segment(segment)
+            if item["text"]:
+                result_segments.append(item)
+            update(status="transcribing", progress=round(min(99, 45 + (segment.end / duration) * 54), 1),
+                   message="Konuşma yazıya dökülüyor…", segments=result_segments[:],
+                   language=info.language, duration=duration)
+        return result_segments, info
+
+    (result_segments, info), device = _recognise(model_path, transcribe, update)
     return {"segments": result_segments, "language": info.language, "duration": duration,
             "text": "\n".join(item["text"] for item in result_segments),
-            "model": options["model"], "device": "cpu", "media_path": str(audio_path),
+            "model": options["model"], "device": device, "media_path": str(audio_path),
             "source_note": " ".join(source_notes), **download_fields}
+
+
+def _cuda_libraries() -> list[Path] | None:
+    """NVIDIA libraries CTranslate2 needs (system or pip wheels), loaded; ``None`` when missing."""
+    import ctypes
+    import sys
+
+    needed = ("libcublas.so.12", "libcudnn.so.9")
+    roots = [Path(path) / "nvidia" for path in sys.path if path]
+    loaded: list[Path] = []
+    for name in needed:
+        candidates = [file for root in roots for file in root.glob(f"*/lib/{name}")]
+        for candidate in [*candidates, Path(name)]:
+            try:
+                # Global: CTranslate2 looks the library up by name afterwards.
+                ctypes.CDLL(str(candidate), mode=ctypes.RTLD_GLOBAL)
+                loaded.append(candidate)
+                break
+            except OSError:
+                continue
+        else:
+            return None
+    return loaded
+
+
+def speech_device() -> tuple[str, str]:
+    """``(device, compute_type)``: an NVIDIA card when it is really usable, else the CPU."""
+    if os.name == "nt" or os.getenv("MULTITOOL_CPU") == "1":
+        return "cpu", "int8"
+    try:
+        import ctranslate2
+        if ctranslate2.get_cuda_device_count() < 1 or _cuda_libraries() is None:
+            return "cpu", "int8"
+        types = ctranslate2.get_supported_compute_types("cuda")
+        return "cuda", next(kind for kind in ("int8_float16", "float16", "float32") if kind in types)
+    except Exception:  # noqa: BLE001 - the CPU always works
+        return "cpu", "int8"
+
+
+def _load_model(model_path, device: str, compute_type: str):
+    from faster_whisper import WhisperModel
+    return WhisperModel(model_path, device=device, compute_type=compute_type, local_files_only=True,
+                        cpu_threads=min(8, max(1, (os.cpu_count() or 2) - 1)), num_workers=1)
+
+
+def _recognise(model_path, transcribe, update):
+    """Run ``transcribe(model)`` on the card, or on the CPU when the card fails (e.g. full memory)."""
+    device, compute_type = speech_device()
+    if device == "cuda":
+        try:
+            update(message="Model ekran kartına yükleniyor…")
+            return transcribe(_load_model(model_path, device, compute_type)), device
+        except RuntimeError:
+            update(message="Ekran kartı kullanılamadı; işlemciyle sürüyor…", segments=[])
+    return transcribe(_load_model(model_path, "cpu", "int8")), "cpu"
 
 
 def _worker(job, folder, messages):

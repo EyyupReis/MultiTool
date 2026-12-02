@@ -51,6 +51,24 @@ export function httpUrl(value, base) {
   }
 }
 
+const CHANNEL_PATH = /^\/(?:@[^/]+|(?:channel|c|user)\/[^/]+)/;
+
+/** Channel root / playlist address of a YouTube page (watch pages with list= too), else null. */
+export function youtubeList(value) {
+  const href = httpUrl(value);
+  if (!href) return null;
+  const url = new URL(href);
+  if (!/(^|\.)youtube\.com$/.test(url.hostname)) return null;
+  const list = url.searchParams.get('list') || '';
+  if (url.pathname === '/playlist' || url.pathname === '/watch') {
+    // RD… = endless mixes; WL / LL = private lists.
+    if (!/^[A-Za-z0-9_-]{2,64}$/.test(list) || /^(RD|WL$|LL$)/.test(list)) return null;
+    return `https://www.youtube.com/playlist?list=${list}`;
+  }
+  const match = CHANNEL_PATH.exec(url.pathname);
+  return match ? `https://www.youtube.com${match[0]}` : null;
+}
+
 export function isLocalHost(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
   return (

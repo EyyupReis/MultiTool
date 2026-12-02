@@ -604,6 +604,95 @@ class FolderFirstTests(IsolatedApp):
         self.assertEqual((await self.client.post(f'/api/downloads/groups/{group}/sil')).status_code, 422)
 
 
+class OneClickCollectionTests(IsolatedApp):
+    """Extension button on a channel / playlist: folder first, then the whole section."""
+
+    LIST = {'kind': 'channel', 'title': 'Kanal', 'uploader': '', 'url': 'u', 'count': 3, 'entries': [
+        {'id': c * 11, 'url': f'https://www.youtube.com/watch?v={c * 11}', 'title': c, 'live': c == 'c'} for c in 'abc']}
+
+    async def run_job(self, body, *, entries=None, picked=None, picker=None):
+        picker = picker or (lambda initial, title: {'path': picked, 'available': True})
+        # Nothing may really be downloaded in these tests.
+        with patch.object(ytinfo, 'list_entries', side_effect=entries or (lambda url, **kw: self.LIST)) as lister, \
+                patch('app.desktop.pick_folder', side_effect=picker), patch('app.desktop.notify'), \
+                patch('app.downloads.manager.DownloadManager._run', lambda *a: None):
+            response = await self.client.post('/api/collections', json=body)
+            if response.status_code != 202:
+                return response, lister
+            job = response.json()
+            for _ in range(200):
+                job = (await self.client.get(f"/api/collections/{job['id']}")).json()
+                if job['status'] in {'done', 'failed', 'cancelled'}:
+                    break
+                await asyncio.sleep(0.02)
+        return job, lister
+
+    async def records(self):
+        return (await self.client.get('/api/downloads')).json()
+
+    async def test_each_output_and_section_goes_into_the_chosen_folder(self):
+        for output, tab in (('video', 'videos'), ('audio', 'shorts'), ('transcript', 'all')):
+            folder = Path(self.temp.name) / output
+            job, lister = await self.run_job({'url': 'https://www.youtube.com/@kanal', 'tab': tab, 'output': output,
+                                              'video_height': 720}, picked=str(folder))
+            self.assertEqual((job['status'], job['created'], job['title']), ('done', 2, 'Kanal'), job)
+            self.assertEqual(lister.call_args.kwargs['tab'], tab)
+            made = [r for r in await self.records() if r['media']['kind'] == output]
+            self.assertEqual({r['target_dir'] for r in made}, {str(folder / 'Kanal')})
+            self.assertEqual(sorted(r['url'][-1] for r in made), ['a', 'b'], 'a running live stream is skipped')
+            if output == 'video':
+                self.assertEqual({r['media']['video_height'] for r in made}, {720})
+
+    async def test_cancelled_folder_downloads_nothing(self):
+        job, _ = await self.run_job({'url': 'https://www.youtube.com/playlist?list=PLabc'}, picked=None)
+        self.assertEqual((job['status'], job['created']), ('cancelled', 0))
+        self.assertEqual(await self.records(), [])
+        job, _ = await self.run_job({'url': 'https://www.youtube.com/playlist?list=PLabc'},
+                                    picker=lambda *a: {'path': None, 'available': False})
+        self.assertEqual(job['status'], 'failed')
+        self.assertEqual(await self.records(), [])
+
+    async def test_playlists_of_a_channel_and_watch_pages(self):
+        def entries(url, **kw):
+            if kw.get('tab') == 'playlists':
+                return {'kind': 'playlists', 'title': 'Kanal', 'count': 2, 'entries': [
+                    {'url': 'https://www.youtube.com/playlist?list=PL1', 'title': 'Bir'},
+                    {'url': 'https://www.youtube.com/playlist?list=PL2', 'title': 'Bozuk'}]}
+            if url.endswith('PL2'):
+                raise RuntimeError('x')
+            return {**self.LIST, 'kind': 'playlist', 'title': 'Bir'}
+        job, _ = await self.run_job({'url': 'https://www.youtube.com/@kanal', 'tab': 'playlists', 'output': 'audio'},
+                                    entries=entries, picked=self.temp.name)
+        self.assertEqual((job['status'], job['created'], job['failed']), ('done', 2, ['Bozuk']))
+        job, lister = await self.run_job({'url': 'https://www.youtube.com/watch?v=aaaaaaaaaaa&list=PLq', 'output': 'video'},
+                                         picked=self.temp.name)
+        self.assertEqual(lister.call_args.args[0], 'https://www.youtube.com/playlist?list=PLq')
+
+    async def test_errors_and_double_click(self):
+        response, _ = await self.run_job({'url': 'https://www.youtube.com/watch?v=aaaaaaaaaaa'})
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual((await self.client.get('/api/collections/yok')).status_code, 404)
+
+        def broken(url, **kw):
+            raise RuntimeError('HTTP Error 429: Too Many Requests')
+        job, _ = await self.run_job({'url': 'https://www.youtube.com/@k'}, entries=broken, picked=self.temp.name)
+        self.assertEqual(job['status'], 'failed')
+        self.assertIn('çok sık', job['message'])
+        gate = threading.Event()
+
+        def waiting(initial, title):
+            gate.wait(5)
+            return {'path': None, 'available': True}
+        with patch.object(ytinfo, 'list_entries', side_effect=lambda url, **kw: self.LIST), \
+                patch('app.desktop.pick_folder', side_effect=waiting):
+            body = {'url': 'https://www.youtube.com/@k', 'output': 'audio'}
+            first = (await self.client.post('/api/collections', json=body)).json()
+            second = (await self.client.post('/api/collections', json=body)).json()
+            self.assertEqual(first['id'], second['id'], 'a second click does not queue everything twice')
+            gate.set()
+            await asyncio.sleep(0.2)
+
+
 class CollectionAPITests(IsolatedApp):
     async def test_collection_creates_grouped_numbered_downloads(self):
         target = Path(self.temp.name) / 'Hedef'

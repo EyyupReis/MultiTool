@@ -73,3 +73,9 @@
 - Ayrı Brave profilinde yeniden üretildi: 3.0.0 → 3.3.1 dosyaları + iki yeniden başlatma = eski kod; 3.3.2 = yeni kod.
 - `pushState` ile sayfa değişince eski kod ilk adresi, yeni kod o anki adresi gönderiyor.
 - Python 208, arayüz 27, uzantı 100 test geçti.
+
+### 3.4.0
+- Python 213, arayüz 27, uzantı 101 test geçti. Liste simgesi gerçek Brave'de, sahte YouTube sayfası ve sahte listeli ayrı sunucuyla
+  uçtan uca denendi (kanal bölümleri, liste, izleme sayfası, sayfa yenilenmeden geçiş, doğru klasör).
+- Denenmedi: gerçek YouTube sayfa yerleşimi, gerçek kanalın toplu indirmesi (YouTube kısıtlaması), ekran kartıyla gerçek transkript
+  (NVIDIA kitaplıkları kurulu değil), Windows.

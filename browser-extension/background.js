@@ -18,6 +18,7 @@ import {
   transcribeBody,
   urlFilename,
   videoQualityOptions,
+  youtubeList,
 } from './core.js';
 import {openGrabber} from './grab.js';
 import {createMenus, menuAction} from './menus.js';
@@ -99,6 +100,7 @@ export function registerBackground(chrome, {fetchImpl, sleep, now = () => Date.n
         media_kind: download.media_kind || 'video',
         video_format: download.video_format || 'mp4',
         audio_format: download.audio_format || 'auto',
+        video_height: Number(download.video_height) || 0,
       },
     };
   }
@@ -134,6 +136,19 @@ export function registerBackground(chrome, {fetchImpl, sleep, now = () => Date.n
       }
       case 'mt:skip-capture':
         return {ok: await capture.skipUrl(message.url)};
+      case 'mt:list-start': {
+        const list = youtubeList(pageUrl);
+        if (!list) throw new Error('Bu sayfa bir kanal ya da oynatma listesi değil.');
+        const pick = (value, allowed) => (allowed.includes(value) ? value : allowed[0]);
+        return api.startCollection({
+          url: list,
+          tab: pick(message.tab, ['all', 'videos', 'shorts', 'streams', 'playlists']),
+          output: pick(message.output, ['video', 'audio', 'transcript']),
+          video_height: Math.max(0, Math.min(8640, Math.round(Number(message.height) || 0))),
+        });
+      }
+      case 'mt:list-status':
+        return api.collectionStatus(String(message.id || ''));
     }
 
     const url = httpUrl(message.url);

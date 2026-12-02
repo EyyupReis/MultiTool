@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MultiTool",
-  "version": "3.3.2",
+  "version": "3.4.0",
   "description": "Videoları ve dosyaları MultiTool ile hızlı indirin, dersleri yazıya dönüştürün.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -19,7 +19,7 @@
     "https://*/*"
   ],
   "background": {
-    "service_worker": "sw-3.3.2.js",
+    "service_worker": "sw-3.4.0.js",
     "type": "module"
   },
   "content_scripts": [
@@ -29,6 +29,11 @@
       "js": ["content.js"],
       "run_at": "document_idle",
       "all_frames": true
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["lists.js"],
+      "run_at": "document_idle"
     }
   ],
   "action": {

@@ -190,5 +190,31 @@ class EngineTests(unittest.TestCase):
                 _extract_audio(source, Path(folder) / "audio.wav", lambda: False)
 
 
+class SpeechDeviceTests(unittest.TestCase):
+    def test_card_only_when_usable_and_cpu_when_it_fails(self):
+        from app import engine
+        fake = SimpleNamespace(get_cuda_device_count=lambda: 1, get_supported_compute_types=lambda d: {'int8', 'int8_float16'})
+        with patch.dict('sys.modules', {'ctranslate2': fake}), patch.dict('os.environ', {'MULTITOOL_CPU': ''}):
+            with patch.object(engine, '_cuda_libraries', return_value=None):
+                self.assertEqual(engine.speech_device(), ('cpu', 'int8'), 'card without its libraries')
+            with patch.object(engine, '_cuda_libraries', return_value=[]), patch.object(engine.os, 'name', 'posix'):
+                self.assertEqual(engine.speech_device(), ('cuda', 'int8_float16'))
+        used = []
+
+        def load(path, device, compute):
+            used.append(device)
+            return device
+
+        def transcribe(model):
+            if model == 'cuda':
+                raise RuntimeError('CUDA out of memory')
+            return 'metin'
+        with patch.object(engine, 'speech_device', return_value=('cuda', 'int8_float16')), \
+                patch.object(engine, '_load_model', side_effect=load):
+            self.assertEqual(engine._recognise('m', transcribe, lambda **f: None), ('metin', 'cpu'))
+            self.assertEqual(used, ['cuda', 'cpu'])
+            self.assertEqual(engine._recognise('m', lambda model: 'ok', lambda **f: None), ('ok', 'cuda'))
+
+
 if __name__ == "__main__":
     unittest.main()

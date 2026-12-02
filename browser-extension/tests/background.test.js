@@ -59,6 +59,36 @@ test('the video shown now is used, not the one the page was loaded with (YouTube
   assert.equal(await best({href: 'https://player.example/embed/2'}, frame), 'https://player.example/embed/2');
 });
 
+test('channel / playlist button: one request with the section that is open', async () => {
+  const jobs = [];
+  const {fetchImpl, message} = setup({
+    'POST /api/collections': (body) => {
+      jobs.push(body);
+      return {status: 202, json: {id: 'c1', status: 'folder', message: 'x'}};
+    },
+    'GET /api/collections/c1': () => ({json: {id: 'c1', status: 'done', created: 3, message: 'bitti'}}),
+  });
+  const on = (href) => sender({tab: {id: 3, url: href}, url: 'https://www.youtube.com/', frameId: 0});
+  const start = (href, extra) => message({type: 'mt:list-start', href, ...extra}, on(href));
+  const reply = await start('https://www.youtube.com/@kanal/shorts', {tab: 'shorts', output: 'audio', height: 720});
+  assert.equal(reply.id, 'c1');
+  assert.deepEqual(jobs[0], {url: 'https://www.youtube.com/@kanal', tab: 'shorts', output: 'audio', video_height: 720});
+  await start('https://www.youtube.com/watch?v=aaaaaaaaaaa&list=PLabc&index=2', {output: 'transcript'});
+  assert.deepEqual(jobs[1], {url: 'https://www.youtube.com/playlist?list=PLabc', tab: 'all', output: 'transcript', video_height: 0});
+  await start('https://www.youtube.com/channel/UCx/about', {tab: 'zzz', output: 'rm -rf', height: 1e9});
+  assert.deepEqual(jobs[2], {url: 'https://www.youtube.com/channel/UCx', tab: 'all', output: 'video', video_height: 8640});
+  for (const href of ['https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://www.youtube.com/watch?v=a&list=RDabc',
+    'https://www.youtube.com/playlist?list=WL', 'https://www.youtube.com/', 'https://www.youtube.com/feed/subscriptions']) {
+    assert.match((await start(href)).error, /liste/, href);
+  }
+  assert.equal(jobs.length, 3);
+  assert.equal((await message({type: 'mt:list-status', id: 'c1'}, on('https://www.youtube.com/@kanal'))).status, 'done');
+  assert.equal(fetchImpl.of('GET', '/api/collections/c1').length, 1);
+  const other = await message({type: 'mt:list-start', href: 'https://evil.example/@kanal'},
+    sender({tab: {id: 3, url: 'https://evil.example/@kanal'}, url: 'https://evil.example/@kanal', frameId: 0}));
+  assert.match(other.error, /liste/);
+});
+
 test('overlay transcribe posts /api/transcribe without a model (server decides)', async () => {
   const {fetchImpl, message} = setup();
   const reply = await message({type: 'mt:transcribe', url: 'https://cdn.example.edu/l5.mp4', title: 'Ders 5'});
@@ -77,7 +107,7 @@ test('overlay info shows the label of the last used model', async () => {
   const info = await message({type: 'mt:overlay-info'});
   assert.equal(info.modelLabel, 'Detaylı');
   assert.equal(info.online, true);
-  assert.deepEqual(info.defaults, {media_kind: 'video', video_format: 'mp4', audio_format: 'auto'});
+  assert.deepEqual(info.defaults, {media_kind: 'video', video_format: 'mp4', audio_format: 'auto', video_height: 0});
 });
 
 test('overlay info works offline from the last known settings without launching', async () => {
