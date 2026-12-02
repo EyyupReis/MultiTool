@@ -1,5 +1,12 @@
 # Değişiklikler
 
+## MultiTool 3.3.1 — 2 Aralık 2026
+
+- **Uzantı:** videonun üstündeki MT düğmesine basınca hiçbir şey olmaması giderildi (sürükleme özelliği tıklamayı yutuyordu).
+  Uzantı yenilenip sayfa açık kaldıysa "sayfayı yenileyin" yazar. Dikey videolarda kalite adı doğru.
+- **Kanalın oynatma listeleri:** yeni sekme; seçilen her liste kendi klasörüne iner.
+- **Mini pencere:** oynatma listesi / kanal doğrudan buradan (video, ses, transkript; kalite; klasör) indirilebilir.
+
 ## MultiTool 3.3.0 — 2 Aralık 2026
 
 - **Kalite düzeltmeleri:** MP4 seçiliyken yalnız VP9 4K'sı olan video artık 1080p'ye düşmez (önce çözünürlük, sonra kap).

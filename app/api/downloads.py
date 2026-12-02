@@ -98,7 +98,7 @@ class PickFolderRequest(BaseModel):
 class ListRequest(BaseModel):
     model_config = ConfigDict(extra='ignore')
     url: str = Field(max_length=8192)
-    tab: Literal['all', 'videos', 'shorts', 'streams'] = 'videos'
+    tab: Literal['all', 'videos', 'shorts', 'streams', 'playlists'] = 'videos'
     limit: int = Field(default=5000, ge=1, le=10000)
     refresh: bool = False
 

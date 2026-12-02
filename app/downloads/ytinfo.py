@@ -34,6 +34,7 @@ YOUTUBE_HOSTS = ('youtube.com', 'youtu.be', 'youtube-nocookie.com', 'music.youtu
 VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}\Z')
 CHANNEL_PATH = re.compile(r'^/(@[^/]+|channel/[^/]+|c/[^/]+|user/[^/]+)(/(videos|shorts|streams|live|featured|playlists|releases|podcasts))?/?$')
 CHANNEL_TABS = ('videos', 'shorts', 'streams')
+PLAYLIST_TABS = ('playlists', 'releases', 'podcasts')   # tabs that list playlists, not videos
 # A channel's uploads as playlists: 100 entries per page instead of ~30 on the channel tab.
 # ``all`` is the plain uploads playlist: videos, Shorts and past streams together.
 UPLOAD_PREFIXES = {'videos': 'UULF', 'shorts': 'UUSH', 'streams': 'UULV', 'all': 'UU'}
@@ -125,6 +126,9 @@ def channel_tab_url(url: str, tab: str = 'videos') -> str:
     match = CHANNEL_PATH.match(parts.path)
     if not match:
         return url
+    if tab == 'playlists':
+        own = match.group(3) if match.group(3) in PLAYLIST_TABS else 'playlists'
+        return urlunsplit(('https', 'www.youtube.com', f'/{match.group(1)}/{own}', '', ''))
     if tab == 'all':
         return urlunsplit(('https', 'www.youtube.com', f'/{match.group(1)}', '', ''))
     tab = tab if tab in CHANNEL_TABS else 'videos'
@@ -519,7 +523,7 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
     config = base_config(target, '', None, network.ytdlp_proxy(proxy))
     config.update(extract_flat='in_playlist', noplaylist=False, playlistend=limit, lazy_playlist=False)
     info: dict = {}
-    if kind == 'channel':
+    if kind == 'channel' and tab != 'playlists':
         info = _channel_uploads(config, target, tab, limit)
     if not info and kind == 'channel' and tab == 'all':
         info = _channel_tabs(config, url)
@@ -531,6 +535,7 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
         raise ValueError('Bu bağlantı bir oynatma listesi ya da kanal değil.')
     entries: list[dict] = []
     seen: set[str] = set()
+    playlists = kind == 'channel' and tab == 'playlists'
 
     def walk(items):
         for item in items or []:
@@ -538,6 +543,8 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
                 walk(item['entries'])  # channel root → nested tabs
                 continue
             entry = _entry(item)
+            if entry and playlists and list_kind(entry['url']) != 'playlist':
+                continue
             if entry and entry['url'] not in seen:
                 seen.add(entry['url'])
                 entries.append(entry)
@@ -545,10 +552,10 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
                 return
     walk(info.get('entries'))
     title = str(info.get('title') or info.get('channel') or info.get('uploader') or 'Liste').strip()
-    for suffix in (' - Videos', ' - Shorts', ' - Live'):
+    for suffix in (' - Videos', ' - Shorts', ' - Live', ' - Playlists', ' - Releases', ' - Podcasts'):
         if title.endswith(suffix):
             title = title[: -len(suffix)]
-    result = {'kind': kind, 'title': title[:200], 'uploader': str(info.get('uploader') or info.get('channel') or '')[:200],
+    result = {'kind': 'playlists' if playlists else kind, 'title': title[:200], 'uploader': str(info.get('uploader') or info.get('channel') or '')[:200],
               'url': target, 'count': len(entries), 'entries': entries}
     with _lock:
         _lists[key] = (time.monotonic(), result)

@@ -1147,8 +1147,7 @@ class DownloadManager:
             audio = next((path for path, _ in result.extras if path.suffix in {'.m4a', '.opus', '.ogg', '.mp3'}), None)
             job = self._send_to_transcriber(audio or result.path, title)
         self._finish(id, task, result.path, filename, category, note=result.note, extras=extras,
-                     transcript_job=job)
-        shutil.rmtree(directory, ignore_errors=True)
+                     transcript_job=job, work_dir=directory)
 
     def _send_to_transcriber(self, path: Path | None, title: str) -> str | None:
         if not path or not self.transcriber:
@@ -1196,8 +1195,8 @@ class DownloadManager:
                 job = self._send_to_transcriber(result.path, result.title)
             elif not extras:
                 note = f'{note} Altyazı bulunamadı.'.strip()
-        self._finish(id, task, result.path, filename, category, note=note, extras=extras, transcript_job=job)
-        shutil.rmtree(self.directory(id) / 'media', ignore_errors=True)
+        self._finish(id, task, result.path, filename, category, note=note, extras=extras, transcript_job=job,
+                     work_dir=self.directory(id) / 'media')
 
     @staticmethod
     def _captions_of(record: dict, headers: dict[str, str], folder: Path, stem: str) -> list[tuple[Path, str]]:
@@ -1238,7 +1237,8 @@ class DownloadManager:
         return base
 
     def _finish(self, id: str, task: Task, source: Path, filename: str, category: str, note: str = '',
-                extras: list[tuple[Path, str]] | None = None, transcript_job: str | None = None) -> None:
+                extras: list[tuple[Path, str]] | None = None, transcript_job: str | None = None,
+                work_dir: Path | None = None) -> None:
         with self.lock:
             if self.tasks.get(id) is not task or task.stop:
                 raise DownloadStopped(task.stop or 'cancel')
@@ -1262,6 +1262,8 @@ class DownloadManager:
                 except OSError:
                     logging.warning('Ek dosya kaydedilemedi: %s', name)
         (self.directory(id) / 'secret.json').unlink(missing_ok=True)
+        if work_dir is not None:        # before "completed", so finished really means finished
+            shutil.rmtree(work_dir, ignore_errors=True)
         message = 'İndirme tamamlandı.' + (f' {note}' if note else '')
         if transcript_job:
             message += ' Altyazı olmadığı için ses Whisper transkripsiyon kuyruğuna eklendi.'

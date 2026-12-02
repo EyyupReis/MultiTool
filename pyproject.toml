@@ -1,6 +1,6 @@
 [project]
 name = "multitool"
-version = "3.3.0"
+version = "3.3.1"
 description = "Windows ve Arch Linux için ses, video indirme ve transkripsiyon"
 requires-python = ">=3.12,<3.13"
 dependencies = [

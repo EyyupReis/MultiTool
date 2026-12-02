@@ -10,9 +10,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 const SOURCE_FILES = readdirSync(ROOT).filter((name) => /\.(js|html|css|json|md)$/.test(name));
 
-test('manifest: MV3, version 3.2.0, contract permissions', () => {
+test('manifest: MV3, version 3.3.1, contract permissions', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '3.2.0');
+  assert.equal(manifest.version, '3.3.1');
   assert.equal(manifest.name, 'MultiTool');
   assert.deepEqual(
     [...manifest.permissions].sort(),
@@ -25,6 +25,15 @@ test('manifest: MV3, version 3.2.0, contract permissions', () => {
   assert.ok(!manifest.externally_connectable, 'web pages must not be able to message the extension');
   assert.ok(!manifest.web_accessible_resources, 'no extension page is exposed to web pages');
   assert.ok(!manifest.permissions.includes('tabs'), 'host permissions are enough for tab URLs');
+});
+
+test('overlay: the pointer is captured only once a drag begins (else clicks never reach the buttons)', () => {
+  const source = readFileSync(join(ROOT, 'content.js'), 'utf8');
+  const calls = [...source.matchAll(/setPointerCapture\(/g)];
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].index > source.indexOf('drag.moved = true;'));
+  const down = source.slice(source.indexOf("addEventListener('pointerdown', (event) =>"), source.indexOf('const onMove ='));
+  assert.ok(down.length > 0 && !down.includes('setPointerCapture('));
 });
 
 test('manifest key gives the fixed extension id', () => {

@@ -28,13 +28,21 @@ export function playlistOf(url) {
   return `https://www.youtube.com/playlist?list=${list}`;
 }
 
-export const LIST_KIND_LABELS = { playlist: 'Oynatma listesi', channel: 'Kanal' };
+export const LIST_KIND_LABELS = { playlist: 'Oynatma listesi', channel: 'Kanal', playlists: 'Kanalın oynatma listeleri' };
 export const CHANNEL_TABS = [
   { id: 'all', label: 'Tümü' },
   { id: 'videos', label: 'Videolar' },
   { id: 'shorts', label: 'Shorts' },
   { id: 'streams', label: 'Canlı yayınlar' },
+  { id: 'playlists', label: 'Oynatma listeleri' },
 ];
+
+/** The channel tab a pasted channel link points to ('all' for the channel itself). */
+export function channelTab(url) {
+  const tab = CHANNEL_PATH.exec(parse(url)?.pathname || '')?.[3] || '';
+  if (['playlists', 'releases', 'podcasts'].includes(tab)) return 'playlists';
+  return ['videos', 'shorts', 'streams'].includes(tab) ? tab : 'all';
+}
 
 /** "~/İndirilenler" style label of a folder path; '' → the default folder label. */
 export function folderLabel(path, home = '') {
@@ -93,11 +101,11 @@ export function filterEntries(entries, query) {
 }
 
 /** "12 / 340 video seçili · toplam 3 sa 20 dk" */
-export function selectionSummary(entries, selected) {
+export function selectionSummary(entries, selected, noun = 'video') {
   const chosen = entries.filter(entry => selected.has(entry.url));
   const seconds = chosen.reduce((sum, entry) => sum + (Number(entry.duration) || 0), 0);
   const duration = seconds > 0 ? ` · toplam ${formatDuration(seconds)}` : '';
-  return `${chosen.length} / ${entries.length} video seçili${duration}`;
+  return `${chosen.length} / ${entries.length} ${noun} seçili${duration}`;
 }
 
 /** What a collection will save, as a short sentence; '' when nothing is chosen. */

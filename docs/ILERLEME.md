@@ -91,4 +91,4 @@ Sözleşme: `docs/ARCHITECTURE.md` sonu, bölüm 1–8. Ajanların son adımlar�
 
 ## v3.3 — 2 Aralık 2026
 - Ayrıntı: CHANGELOG 3.3.0 ve VERIFICATION 3.3.0. Yedek: `~/.local/share/multitool-yedek/` ve gizli GitHub deposu.
-- Kalan: 429 kalkınca gerçek altyazı gömme denemesi; kanalın `/playlists` sekmesi; mini pencereden liste indirme; Windows.
+- 3.3.1: MT düğmesi, kanal oynatma listeleri, mini pencerede liste. Kalan: 429 kalkınca gerçek altyazı gömme denemesi; Windows.

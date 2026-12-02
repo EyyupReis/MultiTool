@@ -10,6 +10,7 @@ import {
   buildAddRequest, categoryLabel, clampInt, CONTAINERS, filenameFromUrl, formatDurationClock,
   hostOf, pickQuality, videoQualityOptions,
 } from './logic.js';
+import { startList } from './list.js';
 import {
   closeWindow, flashCopied, pickFolder, settings, shortFolder, showMessage, showScreen, toast,
 } from './shared.js';
@@ -190,9 +191,8 @@ export function startAdd(rawUrl, { onStarted }) {
       const result = await post('/api/media/probe', { url, page_url: '', headers: {} }, { signal: controller.signal });
       state.probe = result;
       if (result?.is_list) {
-        // Playlists / channels have their own dialog (all videos, audio, transcripts) in the app.
-        await post('/api/app/open', { view: 'downloads' }).catch(() => {});
-        showMessage('Oynatma listesi / kanal', 'Listenin tamamı için ana penceredeki “Ekle” alanına bu bağlantıyı yapıştır: tüm videoları, sesleri ve transkriptleri tek seferde indirebilirsin.');
+        document.removeEventListener('keydown', onKey);
+        startList(result.list_url || url);
         return;
       }
       if (result?.direct) showDirect(result);

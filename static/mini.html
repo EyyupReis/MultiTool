@@ -310,6 +310,46 @@
     </footer>
   </section>
 
+  <section class="screen" id="screen-list" hidden>
+    <header class="head">
+      <span class="file-icon" data-cat="video"><svg class="i"><use href="#i-video"/></svg></span>
+      <div class="head-text">
+        <h1 class="file-name" id="l-title">Liste okunuyor…</h1>
+        <p class="file-sub"><span id="l-sub"></span></p>
+      </div>
+      <span class="pill" data-tone="accent" id="l-pill">Liste</span>
+    </header>
+
+    <div class="body add-body">
+      <label class="kv l-row" id="l-tab-row" hidden><span class="kv-label">Bölüm</span><select class="kv-input" id="l-tab"></select></label>
+      <div class="l-outputs">
+        <label class="check-line"><input type="checkbox" id="l-video"><span>Video</span></label>
+        <label class="check-line"><input type="checkbox" id="l-audio"><span>Ses</span></label>
+        <label class="check-line"><input type="checkbox" id="l-transcript"><span>Transkript (.srt + .txt)</span></label>
+      </div>
+      <div class="add-common">
+        <label class="kv" id="l-quality-row"><span class="kv-label">Kalite</span><select class="kv-input" id="l-quality"></select></label>
+        <div class="kv">
+          <span class="kv-label"><svg class="i"><use href="#i-folder"/></svg>Klasör</span>
+          <span class="kv-value" id="l-folder"></span>
+          <button class="btn btn-ghost btn-sm" type="button" id="l-folder-change">Değiştir…</button>
+        </div>
+      </div>
+      <p class="l-summary" id="l-summary"></p>
+    </div>
+
+    <footer class="foot">
+      <div class="foot-row">
+        <span class="foot-hint" id="l-error" role="alert"></span>
+        <div class="buttons">
+          <button class="btn btn-ghost" type="button" id="l-cancel">Vazgeç</button>
+          <button class="btn btn-secondary" type="button" id="l-queue" disabled>Kuyruğa ekle</button>
+          <button class="btn btn-primary" type="button" id="l-start" disabled><svg class="i"><use href="#i-download"/></svg><span>Tümünü indir</span></button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
   <section class="screen" id="screen-add" hidden>
     <header class="head">
       <span class="file-icon" id="a-icon" data-cat="link"><svg class="i"><use href="#i-link"/></svg></span>

@@ -194,7 +194,10 @@ export function videoQualityOptions(probe) {
   const audio = bestAudioSize(probe);
   const byHeight = new Map();
   for (const entry of probe?.video || []) {
-    const height = Math.min(MAX_VIDEO_HEIGHT, Math.round(Number(entry?.height) || 0));
+    // The shorter side names the quality: a vertical 1080×1920 Short is 1080p.
+    const tall = Math.round(Number(entry?.height) || 0);
+    const wide = Math.round(Number(entry?.width) || 0);
+    const height = Math.min(MAX_VIDEO_HEIGHT, wide > 0 && tall > 0 ? Math.min(wide, tall) : tall);
     if (height <= 0) continue;
     const fps = Number(entry?.fps) || 0;
     const own = Number(entry?.filesize) || 0;

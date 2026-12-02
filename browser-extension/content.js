@@ -142,7 +142,17 @@
   }
 
   async function send(message) {
-    const reply = await chrome.runtime.sendMessage(message);
+    let reply;
+    try {
+      if (!chrome.runtime?.id) throw new Error('Extension context invalidated.');
+      reply = await chrome.runtime.sendMessage(message);
+    } catch (error) {
+      // The extension was reloaded while this page stayed open.
+      if (/context invalidated/i.test(error?.message || '')) {
+        throw new Error('Uzantı yenilendi. Bu sayfayı bir kez yenileyin (F5).');
+      }
+      throw error;
+    }
     if (!reply) throw new Error('MultiTool uzantısı yanıt vermedi.');
     if (reply.error) throw new Error(reply.error);
     return reply;
@@ -323,19 +333,24 @@
       if (event.button !== 0 || !event.isTrusted) return;
       drag = {pill, media, startX: event.clientX, startY: event.clientY,
         left: parseFloat(pill.style.left) || 0, top: parseFloat(pill.style.top) || 0, moved: false, position: null};
-      try {
-        pill.setPointerCapture(event.pointerId);
-      } catch {
-        /* not capturable */
-      }
+      // Never capture the pointer here: a captured pointer sends the click to the pill itself,
+      // so the buttons inside would never be clicked. It is captured once a drag really begins.
+      addEventListener('pointermove', onMove, true);
+      addEventListener('pointerup', finish, true);
+      addEventListener('pointercancel', finish, true);
     });
-    pill.addEventListener('pointermove', (event) => {
+    const onMove = (event) => {
       if (!drag || drag.pill !== pill) return;
       const dx = event.clientX - drag.startX;
       const dy = event.clientY - drag.startY;
       if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       if (!drag.moved) {
         drag.moved = true;
+        try {
+          pill.setPointerCapture(event.pointerId);
+        } catch {
+          /* not capturable */
+        }
         pill.classList.add('dragging');
         panel?.close();
       }
@@ -346,8 +361,11 @@
         fy: area.spanY ? clamp01((drag.top + dy - area.top) / area.spanY) : 0,
       };
       scheduleLayout();
-    });
+    };
     const finish = () => {
+      removeEventListener('pointermove', onMove, true);
+      removeEventListener('pointerup', finish, true);
+      removeEventListener('pointercancel', finish, true);
       if (!drag || drag.pill !== pill) return;
       if (drag.moved && drag.position) {
         savePosition(drag.position);
@@ -358,8 +376,6 @@
       drag = null;
       scheduleLayout();
     };
-    pill.addEventListener('pointerup', finish);
-    pill.addEventListener('pointercancel', finish);
     pill.addEventListener('click', (event) => {
       if (!justDragged) return;
       event.stopImmediatePropagation();

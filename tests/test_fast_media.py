@@ -407,7 +407,9 @@ class ReadAheadTests(unittest.TestCase):
             with lock:
                 active[0] -= 1
             return {'id': url}
-        with patch.object(ytinfo, '_extract_slot', side_effect=slow):
+        # Own slots: a background read of another test must not hold one of them.
+        with patch.object(ytinfo, '_extract_slot', side_effect=slow), \
+                patch.object(ytinfo, '_extract_slots', threading.BoundedSemaphore(ytinfo.EXTRACT_PARALLEL)):
             threads = [threading.Thread(target=ytinfo.extract, args=(f'https://youtu.be/{i:011d}',)) for i in range(12)]
             [t.start() for t in threads]
             [t.join() for t in threads]
@@ -472,6 +474,41 @@ class ReadAheadTests(unittest.TestCase):
         with self.assertRaises(fast_media.DownloadFailed) as caught:
             fast_media._check_space([stream], Path(self.temp.name), merge=True)
         self.assertIn('yeterli yer yok', str(caught.exception))
+
+
+class ChannelPlaylistTests(unittest.TestCase):
+    def test_playlists_tab_lists_playlists_only(self):
+        ytinfo.clear()
+        self.addCleanup(ytinfo.clear)
+        self.assertEqual(ytinfo.channel_tab_url('https://www.youtube.com/@k/videos', 'playlists'),
+                         'https://www.youtube.com/@k/playlists')
+        self.assertEqual(ytinfo.channel_tab_url('https://www.youtube.com/@k/podcasts', 'playlists'),
+                         'https://www.youtube.com/@k/podcasts')
+        seen = []
+
+        class FakeYDL:
+            def __init__(self, config):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def extract_info(self, url, download=False):
+                seen.append(url)
+                return {'_type': 'playlist', 'title': 'Kanal - Playlists', 'entries': [
+                    {'id': 'PLabc', 'url': 'https://www.youtube.com/playlist?list=PLabc', 'title': 'Bir'},
+                    {'id': 'aaaaaaaaaaa', 'url': 'https://www.youtube.com/watch?v=aaaaaaaaaaa', 'title': 'video'}]}
+
+            def sanitize_info(self, info):
+                return info
+        with patch('yt_dlp.YoutubeDL', FakeYDL):
+            result = ytinfo.list_entries('https://www.youtube.com/@k', tab='playlists')
+        self.assertEqual(seen, ['https://www.youtube.com/@k/playlists'])
+        self.assertEqual((result['kind'], result['title']), ('playlists', 'Kanal'))
+        self.assertEqual([e['url'] for e in result['entries']], ['https://www.youtube.com/playlist?list=PLabc'])
 
 
 class FolderFirstTests(IsolatedApp):

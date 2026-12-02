@@ -62,3 +62,9 @@
 - 4K MP4 (AV1 3840×2160) 31,5 sn. Kanal "Tümü" ve parça parça çizim başsız Brave'de denendi; konsol hatası yok.
 - **Denenmedi / doğrulanamadı:** altyazının gerçek YouTube videosuna gömülmesi (deneme sırasında YouTube altyazı sunucusu bu
   bağlantıyı 429 ile sınırladı; yerel sunucuyla test edildi), 8K bu sürümde, Windows.
+
+### 3.3.1
+- MT düğmesi gerçek Brave'de gerçek fare tıklamasıyla: 3.2.0 uzantısında menü açılmıyor (hata yeniden üretildi), 3.3.1'de YouTube'da
+  açılıyor ve 2160p–144p listeleniyor; sürükleme çalışıyor, sürükleyince menü açılmıyor.
+- 8K: zCLOJ9j1k2Y AV1 7680×4320 MP4, 1,8 GB, 304,5 sn (≈6 MB/sn). Mini liste (182 video) ve kanal listeleri (8) canlı okundu.
+- Doğrulanamadı: altyazının gerçek YouTube videosuna gömülmesi (429 sürüyor), Windows.

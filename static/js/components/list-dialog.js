@@ -7,8 +7,9 @@ import { post } from '../api.js';
 import { byId, h, setHidden, setText } from '../dom.js';
 import { formatDuration } from '../format.js';
 import {
-  LIST_KIND_LABELS, collectionBody, filterEntries, listKind, outputsSummary, selectionSummary, waitingText,
+  LIST_KIND_LABELS, channelTab, filterEntries, listKind, outputsSummary, selectionSummary, waitingText,
 } from '../logic/media.js';
+import { submitCollections } from '../collections.js';
 import { VIDEO_FORMATS, VIDEO_HEIGHTS } from '../logic/settings.js';
 import { state, updateSettings } from '../state.js';
 import { closeOnBackdrop } from './dialogs.js';
@@ -109,7 +110,7 @@ export function openListDialog(url, { onCreated } = {}) {
   setText(el('ld-title'), LIST_KIND_LABELS[kind] || 'Liste');
   setText(el('ld-sub'), url);
   setHidden(el('ld-tabs'), kind !== 'channel');
-  tabs.set('all');
+  tabs.set(kind === 'channel' ? channelTab(url) : 'all');
   const defaults = state.settings.download;
   el('ld-video').checked = true;
   el('ld-audio').checked = Boolean(defaults.save_audio_too);
@@ -160,10 +161,12 @@ async function load() {
   }
 }
 
+const noun = () => (ctx?.data?.kind === 'playlists' ? 'oynatma listesi' : 'video');
+
 function renderSubtitle() {
   const data = ctx?.data;
   if (!data) return;
-  const count = ctx.partial ? `${data.count}+ video · tamamı yükleniyor…` : `${data.count} video`;
+  const count = ctx.partial ? `${data.count}+ ${noun()} · tamamı yükleniyor…` : `${data.count} ${noun()}`;
   setText(el('ld-sub'), [LIST_KIND_LABELS[data.kind] || 'Liste', data.uploader, count].filter(Boolean).join(' · '));
 }
 
@@ -214,9 +217,9 @@ function drawMore() {
 
 function renderCount() {
   if (!ctx?.data) return;
-  setText(el('ld-count'), selectionSummary(ctx.data.entries, ctx.selected));
+  setText(el('ld-count'), selectionSummary(ctx.data.entries, ctx.selected, noun()));
   const count = ctx.selected.size;
-  setText(el('ld-submit-label'), count ? `${count} videoyu indir` : 'İndir');
+  setText(el('ld-submit-label'), count ? (noun() === 'video' ? `${count} videoyu indir` : `${count} listeyi indir`) : 'İndir');
   const ready = count > 0 && anyOutput();
   el('ld-submit').disabled = !ready;
   el('ld-queue').disabled = !ready;
@@ -254,19 +257,20 @@ async function submit(start) {
     }
   }
   const height = Number(el('ld-quality').value) || 0;
-  const body = collectionBody({
-    entries: session.data.entries, selected: session.selected, title: session.data.title,
+  const options = {
     targetDir: folder.value(), subfolder: el('ld-subfolder').checked, numbered: el('ld-numbered').checked,
     video: el('ld-video').checked, audio: el('ld-audio').checked, transcript: el('ld-transcript').checked,
     whisper: el('ld-whisper').checked, height, videoFormat: el('ld-format').value, start,
-  });
+  };
   updateSettings({ download: { video_height: height, video_format: el('ld-format').value,
     save_transcript: el('ld-transcript').checked, save_audio_too: el('ld-audio').checked } });
   el('ld-submit').disabled = true;
   el('ld-queue').disabled = true;
   try {
-    const result = await post('/api/downloads/collection', body);
-    el('list-dialog').close();
+    const result = await submitCollections(post, session.data, session.selected, options,
+      (step, all) => setText(el('ld-submit-label'), `Liste ${step}/${all} okunuyor…`));
+    if (ctx === session) el('list-dialog').close();
+    if (result.failed.length) toast(`Okunamayan liste: ${result.failed.join(', ')}`, { type: 'error' });
     const duplicates = result.duplicates ? ` (${result.duplicates} tanesi zaten listedeydi)` : '';
     toast(`${result.created} video ${start ? 'indirmeye' : 'kuyruğa'} alındı${duplicates}. Klasör: ${result.folder}`,
       { type: 'success' });

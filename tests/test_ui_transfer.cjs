@@ -624,3 +624,28 @@ test('v3.2 media helpers: list URLs, outputs, folder labels and collection body'
   assert.equal(m.waitingText('Bekle…', 0, 3500), 'Bekle… 3 sn');
   assert.equal(m.waitingText('Bekle…', 0, 200), 'Bekle…');
 });
+
+test('channel playlists: tab of a link, one collection per playlist, failures reported', async () => {
+  const { channelTab } = await load('logic/media.js');
+  assert.equal(channelTab('https://www.youtube.com/@k'), 'all');
+  assert.equal(channelTab('https://www.youtube.com/@k/shorts'), 'shorts');
+  assert.equal(channelTab('https://www.youtube.com/@k/podcasts'), 'playlists');
+  const { submitCollections } = await load('collections.js');
+  const calls = [];
+  const post = async (path, body) => {
+    calls.push([path, body]);
+    if (path === '/api/media/list') {
+      if (body.url === 'bad') throw new Error('x');
+      return { kind: 'playlist', title: `L-${body.url}`, entries: [{ url: `${body.url}/1` }, { url: `${body.url}/2` }] };
+    }
+    return { created: body.items.length, duplicates: 0, folder: '/f', records: [] };
+  };
+  const data = { kind: 'playlists', title: 'Kanal', entries: ['a', 'bad', 'c', 'skip'].map(url => ({ url, title: url })) };
+  const result = await submitCollections(post, data, new Set(['a', 'bad', 'c']), { targetDir: '/f', video: true, start: true });
+  assert.deepEqual([result.created, result.failed], [4, ['bad']]);
+  const made = calls.filter(call => call[0] === '/api/downloads/collection').map(call => call[1]);
+  assert.deepEqual(made.map(body => [body.title, body.subfolder, body.items.length]), [['L-a', true, 2], ['L-c', true, 2]]);
+  await assert.rejects(submitCollections(post, data, new Set(['bad']), {}), /okunamadı/);
+  const plain = await submitCollections(post, { kind: 'playlist', title: 'T', entries: [{ url: 'u' }] }, new Set(['u']), { targetDir: '/f' });
+  assert.equal(plain.created, 1);
+});
