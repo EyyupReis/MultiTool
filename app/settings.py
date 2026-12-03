@@ -48,6 +48,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         'whisper_fallback': True,       # no captions → local speech-to-text (Whisper) job
         # v3.5 fine tuning
         'youtube_browser': 'none',      # read YouTube with this browser's session ("not a bot" check)
+        'youtube_auto_pace': True,     # keep below YouTube's hourly limit (pace.py)
         'youtube_delay': 0,             # seconds between two YouTube videos of the queue
         'skip_downloaded': True,        # lists: skip videos whose file is already on this computer
         'list_subfolder': True,         # lists: own folder named after the list
@@ -197,6 +198,7 @@ VALIDATORS: dict[str, dict[str, Callable[[Any], Any]]] = {
         'save_audio_too': _boolean,
         'whisper_fallback': _boolean,
         'youtube_browser': _choice(tuple(sorted(BROWSERS))),
+        'youtube_auto_pace': _boolean,
         'youtube_delay': _integer(0, 120),
         'skip_downloaded': _boolean,
         'list_subfolder': _boolean,

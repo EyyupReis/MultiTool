@@ -98,3 +98,5 @@ Sözleşme: `docs/ARCHITECTURE.md` sonu, bölüm 1–8. Ajanların son adımlar�
 
 ## v3.5 — 2 Aralık 2026 (ayrıntı: CHANGELOG / VERIFICATION 3.5.0)
 - Kalan: gerçek YouTube'da toplu indirme ve boyut tahmini denemesi (bot doğrulaması kalkınca), Windows.
+
+## v3.6 — 3 Aralık 2026 (ayrıntı: CHANGELOG / VERIFICATION 3.6.0)

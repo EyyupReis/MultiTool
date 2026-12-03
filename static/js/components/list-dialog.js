@@ -10,7 +10,7 @@ import {
   LIST_KIND_LABELS, channelTab, filterEntries, listKind, outputsSummary, selectionSummary, waitingText,
 } from '../logic/media.js';
 import { submitCollections } from '../collections.js';
-import { diskState, estimateSize, sizeSummary } from '../logic/group.js';
+import { diskState, estimateSize, sizeSummary, takesSeconds } from '../logic/group.js';
 import { VIDEO_FORMATS, VIDEO_HEIGHTS } from '../logic/settings.js';
 import { state, updateSettings } from '../state.js';
 import { closeOnBackdrop } from './dialogs.js';
@@ -236,7 +236,8 @@ function renderSize() {
   const size = data && data.kind !== 'playlists' ? estimateSize(data.entries, ctx.selected, data.rates, {
     video: el('ld-video').checked, audio: el('ld-audio').checked, transcript: el('ld-transcript').checked,
     height: Number(el('ld-quality').value) || 0 }) : null;
-  const text = size ? sizeSummary(size, data.free_bytes) : '';
+  const pace = data?.entries.length ? (data.pace_seconds || 0) * ctx.selected.size / data.entries.length : 0;
+  const text = size ? sizeSummary(size, data.free_bytes, takesSeconds(size, data.speed_bps, pace)) : '';
   const disk = text ? diskState(size, data.free_bytes) : '';
   setText(node, text + (disk === 'full' ? ' — diskte yer yok!' : disk === 'tight' ? ' — diske sığmayabilir' : ''));
   node.dataset.disk = disk;

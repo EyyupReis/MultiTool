@@ -79,7 +79,7 @@ class SecurityTests(IsolatedApp):
         import tomllib
         health = (await self.client.get('/api/health')).json()
         self.assertEqual(health['app'], 'multitool')
-        self.assertEqual(health['version'], '3.5.0')
+        self.assertEqual(health['version'], '3.6.0')
         self.assertEqual(health['version'], VERSION)
         self.assertEqual(main.app.version, VERSION)
         self.assertEqual(tomllib.loads((ROOT / 'pyproject.toml').read_text())['project']['version'], VERSION)
@@ -147,7 +147,7 @@ class SettingsTests(IsolatedApp):
                                                 'monitor_clipboard': True, 'ask_folder': True, 'last_folder': '',
                                                 'save_transcript': False, 'save_audio_too': False,
                                                 'whisper_fallback': True, 'youtube_browser': 'none',
-                                                'youtube_delay': 0, 'skip_downloaded': True, 'list_subfolder': True,
+                                                'youtube_auto_pace': True, 'youtube_delay': 0, 'skip_downloaded': True, 'list_subfolder': True,
                                                 'list_numbered': True, 'filename_style': 'title',
                                                 'embed_metadata': True, 'embed_cover': False,
                                                 'sponsorblock': 'off'})

@@ -6,7 +6,7 @@ import { post } from '../api.js';
 import { submitCollections } from '../collections.js';
 import { byId, h, setHidden, setText } from '../dom.js';
 import { CHANNEL_TABS, LIST_KIND_LABELS, channelTab, listKind, outputsSummary, waitingText } from '../logic/media.js';
-import { diskState, estimateSize, sizeSummary } from '../logic/group.js';
+import { diskState, estimateSize, sizeSummary, takesSeconds } from '../logic/group.js';
 import { VIDEO_FORMATS, VIDEO_HEIGHTS } from '../logic/settings.js';
 import { startGroup } from './group.js';
 import { closeWindow, pickFolder, settings, shortFolder, showMessage, showScreen } from './shared.js';
@@ -40,7 +40,8 @@ export function startList(url) {
       height: Number(el.quality.value) || 0 };
     setHidden(el['quality-row'], !outputs.video);
     const size = data ? estimateSize(data.entries, new Set(data.entries.map(entry => entry.url)), data.rates, outputs) : null;
-    const sizeText = size && data.kind !== 'playlists' ? sizeSummary(size, data.free_bytes) : '';
+    const sizeText = size && data.kind !== 'playlists'
+      ? sizeSummary(size, data.free_bytes, takesSeconds(size, data.speed_bps, data.pace_seconds)) : '';
     setText(el.summary, [outputsSummary(outputs) || 'En az birini seç: video, ses ya da transkript.', sizeText].filter(Boolean).join(' '));
     el.summary.dataset.disk = sizeText ? diskState(size, data.free_bytes) : '';
     setText(el.folder, shortFolder(folder) || 'İndirilenler');

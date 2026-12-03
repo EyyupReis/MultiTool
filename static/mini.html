@@ -350,6 +350,43 @@
     </footer>
   </section>
 
+  <!-- ───────── whole list: download it? ───────── -->
+  <section class="screen" id="screen-confirm" hidden>
+    <header class="head">
+      <span class="file-icon" data-cat="video"><svg class="i"><use href="#i-download"/></svg></span>
+      <div class="head-text">
+        <h1 class="file-name" id="cf-title">Liste</h1>
+        <p class="file-sub"><span id="cf-sub"></span></p>
+      </div>
+    </header>
+    <div class="body cf-body">
+      <div class="cf-tiles">
+        <div class="cf-tile"><span>İnecek</span><strong id="cf-count">—</strong></div>
+        <div class="cf-tile cf-wide"><span>Veri tüketimi</span><strong id="cf-size">—</strong></div>
+        <div class="cf-tile"><span>İnme süresi</span><strong id="cf-time">—</strong></div>
+        <div class="cf-tile"><span>Toplam izleme</span><strong id="cf-watch">—</strong></div>
+      </div>
+      <p class="cf-rate" id="cf-rate"></p>
+      <div class="cf-outputs" id="cf-outputs" role="group" aria-label="Ne indirilsin?"></div>
+      <div class="cf-row">
+        <label class="cf-field" id="cf-quality-row"><span>Kalite</span><select id="cf-quality"></select></label>
+        <label class="cf-field" id="cf-limit-row"><span>Kaç tane?</span><select id="cf-limit"></select></label>
+      </div>
+      <div class="cf-folder">
+        <svg class="i"><use href="#i-folder"/></svg><span class="cf-path" id="cf-folder"></span>
+        <button class="btn btn-secondary btn-sm" type="button" id="cf-folder-change">Değiştir</button>
+      </div>
+      <p class="cf-note" id="cf-note"></p>
+      <p class="foot-hint" id="cf-error" role="alert"></p>
+    </div>
+    <footer class="foot">
+      <div class="foot-row">
+        <button class="btn btn-ghost" type="button" id="cf-cancel">Vazgeç</button>
+        <div class="buttons"><button class="btn btn-primary" type="button" id="cf-start"><span>İndir</span></button></div>
+      </div>
+    </footer>
+  </section>
+
   <!-- ───────── whole list progress ───────── -->
   <section class="screen" id="screen-group" hidden>
     <header class="head">

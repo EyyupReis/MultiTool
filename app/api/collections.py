@@ -30,7 +30,8 @@ from .jobs import validate_http_url
 
 router = APIRouter()
 KEEP = 50                    # finished jobs remembered
-BUSY = frozenset({'folder', 'listing', 'queueing'})
+CONFIRM_TIMEOUT = 30 * 60
+BUSY = frozenset({'folder', 'listing', 'queueing', 'confirm'})
 OUTPUT_LABELS = {'video': 'video', 'audio': 'ses', 'transcript': 'transkript'}
 
 
@@ -42,6 +43,15 @@ class StartCollection(BaseModel):
     video_height: int | None = Field(default=None, ge=0, le=8640)      # None = settings
     target_dir: str = Field(default='', max_length=4096)
     limit: int = Field(default=0, ge=0, le=ytinfo.MAX_LIST)             # 0 = all, else the newest N
+    confirm: bool = False           # show count / size / time first; the window starts it
+
+
+class ConfirmCollection(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    target_dir: str = Field(default='', max_length=4096)
+    output: Literal['video', 'audio', 'transcript'] = 'video'
+    video_height: int = Field(default=0, ge=0, le=8640)
+    limit: int = Field(default=0, ge=0, le=ytinfo.MAX_LIST)
 
 
 class PreviewCollection(BaseModel):
@@ -66,7 +76,15 @@ class CollectionJobs:
         self.jobs: dict[str, dict[str, Any]] = {}
 
     def start(self, body: StartCollection, url: str) -> dict[str, Any]:
-        return self._launch((url, body.tab, body.output, body.limit), self._work, body, url)
+        job = self._launch((url, body.tab, body.output, body.limit), self._work, body, url)
+        if job['status'] == 'confirm':          # clicked again: its window was closed or is behind others
+            self._open_window(job['id'])
+        return job
+
+    @staticmethod
+    def _open_window(id: str) -> None:
+        threading.Thread(target=desktop.open_group_window, kwargs={'collection': id}, daemon=True,
+                         name='mt-list-window').start()
 
     def preview(self, body: PreviewCollection, url: str) -> dict[str, Any]:
         return self._launch((url, body.tab, 'preview', body.limit), self._preview, body, url)
@@ -123,7 +141,7 @@ class CollectionJobs:
 
     @staticmethod
     def _public(job: dict[str, Any]) -> dict[str, Any]:
-        return {name: value for name, value in job.items() if name not in {'key', 'started'}}
+        return {name: value for name, value in job.items() if name not in {'key', 'started', 'answered', 'answer'}}
 
     def _set(self, job: dict[str, Any], **fields: Any) -> None:
         with self.lock:
@@ -160,19 +178,62 @@ class CollectionJobs:
         if not data['entries']:
             raise ValueError('Bu bölümde indirilecek video yok.')
         folder = self.settings.section('download').get('last_folder') or self.manager.download_folder()
+        self._set(job, status='ready', title=data['title'], count=data['count'], message='',
+                  **self._details(data, folder, self.settings.section('download')['video_height']))
+
+    def _details(self, data: dict[str, Any], folder, height: int) -> dict[str, Any]:
         details: dict[str, Any] = {'kind': data['kind'], 'free_bytes': free_bytes(Path(folder)), 'estimate': None,
-                                   'have': 0}
+                                   'have': 0, 'speed_bps': self.manager.typical_speed(), 'pace_seconds': 0}
         if data['kind'] != 'playlists':
             details['estimate'] = estimate.estimate(data['entries'])
-            height = self.settings.section('download')['video_height']
             media = {'kind': 'video', 'video_height': height}
             details['have'] = sum(1 for entry in data['entries'] if self.manager.archive.has(entry['url'], media))
-        self._set(job, status='ready', title=data['title'], count=data['count'], message='', **details)
+            if self.settings.section('download')['youtube_auto_pace']:
+                details['pace_seconds'] = int(self.manager.pace.seconds_for(data['count']))
+        return details
+
+    # ------------------------------------------------------------------ confirmation window
+    def _confirmed(self, job: dict[str, Any], body: StartCollection, reader, found: dict[str, Any]):
+        """Show the list in its window and wait for "İndir": ``(body, folder)``, ``None`` = cancelled."""
+        settings = self.settings.section('download')
+        folder = settings.get('last_folder') or str(self.manager.download_folder())
+        height = settings['video_height'] if body.video_height is None else body.video_height
+        job['answered'] = threading.Event()
+        reader.join()
+        if 'error' in found:
+            raise found['error']
+        data = found['data']
+        if not data['entries']:
+            raise ValueError('Bu bölümde indirilecek video yok.')
+        self._set(job, status='confirm', title=data['title'], count=data['count'], folder=folder,
+                  output=body.output, video_height=height, limit=body.limit,
+                  message='Açılan pencerede onaylayınca başlar.', **self._details(data, folder, height))
+        if not job['answered'].wait(CONFIRM_TIMEOUT):
+            return None
+        answer = job.get('answer')
+        if answer is None:
+            return None
+        if answer.target_dir.strip():
+            self.settings.update({'download': {'last_folder': answer.target_dir.strip()}})
+        if answer.limit and len(data['entries']) > answer.limit:
+            found['data'] = {**data, 'entries': data['entries'][:answer.limit], 'count': answer.limit}
+        return body.model_copy(update={'output': answer.output, 'video_height': answer.video_height}), \
+            answer.target_dir.strip() or folder
+
+    def answer(self, id: str, answer: ConfirmCollection | None) -> dict[str, Any]:
+        with self.lock:
+            job = self.jobs[id]
+            if job['status'] != 'confirm':
+                raise ValueError('Bu liste onay beklemiyor.')
+            job['answer'] = answer
+            job.update(status='queueing' if answer else 'cancelled',
+                       message='Kuyruğa alınıyor…' if answer else 'Vazgeçildi; hiçbir şey indirilmedi.')
+            job['answered'].set()
+            return self._public(job)
 
     def _work(self, job: dict[str, Any], body: StartCollection, url: str) -> None:
         if self.settings.section('ui').get('show_progress_window', True):
-            threading.Thread(target=desktop.open_group_window, kwargs={'collection': job['id']}, daemon=True,
-                             name='mt-list-window').start()
+            self._open_window(job['id'])
         found: dict[str, Any] = {}
 
         def read() -> None:
@@ -184,7 +245,15 @@ class CollectionJobs:
         reader = threading.Thread(target=read, name=f"mt-read-{job['id'][:8]}", daemon=True)
         reader.start()
 
-        folder = body.target_dir.strip() or self._ask_folder(job)
+        settings = self.settings.section('ui')
+        if body.confirm and settings.get('show_progress_window', True) and not desktop.windows_disabled():
+            confirmed = self._confirmed(job, body, reader, found)
+            if confirmed is None:
+                self._set(job, status='cancelled', message='Vazgeçildi; hiçbir şey indirilmedi.')
+                return
+            body, folder = confirmed
+        else:
+            folder = body.target_dir.strip() or self._ask_folder(job)
         if folder is None:
             self._set(job, status='cancelled', message='Klasör seçilmedi; hiçbir şey indirilmedi.')
             return
@@ -279,6 +348,26 @@ async def preview_collection(body: PreviewCollection, request: Request):
     if not url:
         raise HTTPException(422, 'Bu sayfa bir kanal ya da oynatma listesi değil.')
     return jobs(request).preview(body, url)
+
+
+@router.post('/api/collections/{id}/confirm')
+async def confirm_collection(id: str, body: ConfirmCollection, request: Request):
+    return _answer(request, id, body)
+
+
+@router.post('/api/collections/{id}/cancel')
+async def cancel_collection(id: str, request: Request):
+    """Close the confirmation without downloading anything."""
+    return _answer(request, id, None)
+
+
+def _answer(request: Request, id: str, body: ConfirmCollection | None):
+    try:
+        return jobs(request).answer(id, body)
+    except KeyError:
+        raise HTTPException(404, 'Liste işi bulunamadı.') from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
 
 
 @router.get('/api/collections/{id}')

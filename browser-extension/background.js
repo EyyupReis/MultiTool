@@ -119,6 +119,16 @@ export function registerBackground(chrome, {fetchImpl, sleep, now = () => Date.n
     return sender.frameId === 0 ? tabUrl : loaded || tabUrl;
   }
 
+  /** A hover preview / mini player shows another video than the page: its own address (YouTube only). */
+  function youtubeVideo(value, pageUrl) {
+    const url = httpUrl(value);
+    if (!url) return '';
+    const {origin, pathname, searchParams} = new URL(url);
+    if (origin !== 'https://www.youtube.com' || new URL(pageUrl).origin !== origin) return '';
+    const id = pathname === '/watch' ? searchParams.get('v') : /^\/shorts\/([^/]+)/.exec(pathname)?.[1];
+    return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? `${origin}${pathname === '/watch' ? `/watch?v=${id}` : `/shorts/${id}`}` : '';
+  }
+
   const listLimit = (value) => Math.max(0, Math.min(10000, Math.round(Number(value) || 0)));
 
   async function handleContentMessage(message, sender) {
@@ -134,7 +144,7 @@ export function registerBackground(chrome, {fetchImpl, sleep, now = () => Date.n
         const dom = Array.isArray(message.dom) ? message.dom.slice(0, 50) : [];
         const perf = Array.isArray(message.perf) ? message.perf.slice(0, 50) : [];
         const network = [...perf, ...(await tabs.network(tab.id, tab.url))];
-        return {candidates: rankCandidates({pageUrl, dom, network})};
+        return {candidates: rankCandidates({pageUrl: youtubeVideo(message.page, pageUrl) || pageUrl, dom, network})};
       }
       case 'mt:skip-capture':
         return {ok: await capture.skipUrl(message.url)};
@@ -148,6 +158,7 @@ export function registerBackground(chrome, {fetchImpl, sleep, now = () => Date.n
           output: pick(message.output, ['video', 'audio', 'transcript']),
           video_height: Math.max(0, Math.min(8640, Math.round(Number(message.height) || 0))),
           limit: listLimit(message.limit),
+          confirm: true,
         });
       }
       case 'mt:list-preview': {

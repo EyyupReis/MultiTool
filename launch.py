@@ -110,18 +110,66 @@ def find_app_browser() -> str | None:
     return browser
 
 
+def own_window_python() -> str | None:
+    """A Python that has PySide6 with the web engine (the system's one on most distributions)."""
+    if os.name == "nt" or sys.platform == "darwin" or os.getenv("MULTITOOL_BROWSER_WINDOW") == "1":
+        return None
+    cache = STATE / "window-python.json"
+    python = "/usr/bin/python3"
+    try:
+        stamp = [os.stat(python).st_mtime, *(os.stat(p).st_mtime for p in sorted(
+            str(p) for p in Path("/usr/lib").glob("python3*/site-packages/PySide6")))]
+    except OSError:
+        return None
+    try:
+        known = json.loads(cache.read_text())
+        if known["stamp"] == stamp:
+            return python if known["usable"] else None
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    usable = subprocess.run([python, "-c", "import PySide6.QtWebEngineWidgets, PySide6.QtNetwork"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+    try:
+        cache.write_text(json.dumps({"stamp": stamp, "usable": usable}))
+    except OSError:
+        pass
+    return python if usable else None
+
+
+def open_own_window(target: str, size: str) -> bool:
+    try:
+        python = own_window_python()
+        if python is None:
+            return False
+        environment = {key: value for key, value in os.environ.items()
+                       if key not in {"VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME"}}
+        process = subprocess.Popen([python, "-I", str(ROOT / "app" / "window.py"), target, size, str(STATE / "window")],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   start_new_session=True, env=environment, cwd=str(ROOT))
+    except (OSError, subprocess.SubprocessError):
+        return False
+    try:
+        # It ends at once after handing over to a window process that is already running.
+        return process.wait(timeout=2.5) == 0
+    except subprocess.TimeoutExpired:
+        return True
+
+
 def open_url_window(target: str, size: str = "1320,900") -> None:
     """Open ``target`` (an MT page) as a dedicated app window of the MT browser profile.
 
-    The same profile and ``--class=MultiTool`` are used for the main window and the mini
-    download windows, so they group together in the task bar.
+    MultiTool's own window (``app/window.py``: own title bar, own icon) is preferred; without
+    PySide6 a browser app window is used. ``multitool`` is the name of the desktop file: the
+    task bar and the title bar take the icon from it (Wayland shows a yellow "W" otherwise).
     """
+    if open_own_window(target, size):
+        return
     browser = find_app_browser()
     if browser:
         # A dedicated profile keeps the app window separate from personal sessions.
         profile = STATE / "browser-profile"
         subprocess.Popen(
-            [browser, f"--app={target}", f"--user-data-dir={profile}", "--class=MultiTool", f"--window-size={size}"],
+            [browser, f"--app={target}", f"--user-data-dir={profile}", "--class=multitool", f"--window-size={size}"],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             start_new_session=os.name != "nt", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
         )

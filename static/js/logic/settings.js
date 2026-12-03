@@ -71,7 +71,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     video_format: 'mp4', video_height: 0, speed_limit_kbps: 0, sort_into_folders: false,
     notify_on_complete: true, scan_with_clamav: false, monitor_clipboard: true,
     folder: '', ask_folder: true, last_folder: '', save_transcript: false, save_audio_too: false,
-    whisper_fallback: true, youtube_browser: 'none', youtube_delay: 0, skip_downloaded: true,
+    whisper_fallback: true, youtube_browser: 'none', youtube_auto_pace: true, youtube_delay: 0, skip_downloaded: true,
     list_subfolder: true, list_numbered: true, filename_style: 'title', embed_metadata: true,
     embed_cover: false, sponsorblock: 'off',
   },

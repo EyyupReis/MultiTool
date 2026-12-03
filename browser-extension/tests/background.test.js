@@ -72,11 +72,11 @@ test('channel / playlist button: one request with the section that is open', asy
   const start = (href, extra) => message({type: 'mt:list-start', href, ...extra}, on(href));
   const reply = await start('https://www.youtube.com/@kanal/shorts', {tab: 'shorts', output: 'audio', height: 720});
   assert.equal(reply.id, 'c1');
-  assert.deepEqual(jobs[0], {url: 'https://www.youtube.com/@kanal', tab: 'shorts', output: 'audio', video_height: 720, limit: 0});
+  assert.deepEqual(jobs[0], {url: 'https://www.youtube.com/@kanal', tab: 'shorts', output: 'audio', video_height: 720, limit: 0, confirm: true});
   await start('https://www.youtube.com/watch?v=aaaaaaaaaaa&list=PLabc&index=2', {output: 'transcript'});
-  assert.deepEqual(jobs[1], {url: 'https://www.youtube.com/playlist?list=PLabc', tab: 'all', output: 'transcript', video_height: 0, limit: 0});
+  assert.deepEqual(jobs[1], {url: 'https://www.youtube.com/playlist?list=PLabc', tab: 'all', output: 'transcript', video_height: 0, limit: 0, confirm: true});
   await start('https://www.youtube.com/channel/UCx/about', {tab: 'zzz', output: 'rm -rf', height: 1e9});
-  assert.deepEqual(jobs[2], {url: 'https://www.youtube.com/channel/UCx', tab: 'all', output: 'video', video_height: 8640, limit: 0});
+  assert.deepEqual(jobs[2], {url: 'https://www.youtube.com/channel/UCx', tab: 'all', output: 'video', video_height: 8640, limit: 0, confirm: true});
   for (const href of ['https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://www.youtube.com/watch?v=a&list=RDabc',
     'https://www.youtube.com/playlist?list=WL', 'https://www.youtube.com/', 'https://www.youtube.com/feed/subscriptions']) {
     assert.match((await start(href)).error, /liste/, href);
@@ -87,6 +87,19 @@ test('channel / playlist button: one request with the section that is open', asy
   const other = await message({type: 'mt:list-start', href: 'https://evil.example/@kanal'},
     sender({tab: {id: 3, url: 'https://evil.example/@kanal'}, url: 'https://evil.example/@kanal', frameId: 0}));
   assert.match(other.error, /liste/);
+});
+
+test('hover preview / mini player: its own address, only from YouTube to YouTube', async () => {
+  const {message} = setup();
+  const from = (href) => sender({tab: {id: 3, url: href}, url: href, frameId: 0});
+  const best = async (page, href) => (await message({type: 'mt:sources', href, page, dom: [], perf: []}, from(href))).candidates[0].url;
+  const home = 'https://www.youtube.com/';
+  assert.equal(await best('https://www.youtube.com/watch?v=aaaaaaaaaaa&t=3s', home), 'https://www.youtube.com/watch?v=aaaaaaaaaaa');
+  assert.equal(await best('https://www.youtube.com/shorts/bbbbbbbbbbb', home), 'https://www.youtube.com/shorts/bbbbbbbbbbb');
+  for (const page of ['https://evil.example/watch?v=aaaaaaaaaaa', 'https://www.youtube.com/@kanal', 'javascript:1', '']) {
+    assert.equal(await best(page, home), home, page);
+  }
+  assert.equal(await best('https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://other.example/x'), 'https://other.example/x');
 });
 
 test('list panel: preview before downloading, progress actions on the groups of the job', async () => {

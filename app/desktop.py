@@ -205,6 +205,21 @@ def open_app_window(job: str | None = None, view: str | None = None) -> bool:
         return False
 
 
+def open_in_browser(url: str) -> bool:
+    """Open a page in the user's own browser."""
+    if windows_disabled():
+        return False
+    try:
+        if os.name != 'nt' and shutil.which('xdg-open'):
+            _detached_popen(['xdg-open', url])
+            return True
+        import webbrowser
+        return webbrowser.open(url)
+    except OSError:
+        logging.exception('Tarayıcı açılamadı.')
+        return False
+
+
 def open_path(path: Path) -> None:
     """Open a file with the system default application."""
     if os.name == 'nt':
@@ -305,7 +320,8 @@ def folder_picker_command(initial: str, title: str) -> list[str] | None:
     desktop = (os.environ.get('XDG_CURRENT_DESKTOP') or '').lower()
     kdialog, zenity = shutil.which('kdialog'), shutil.which('zenity')
     if kdialog and ('kde' in desktop or not zenity):
-        return [kdialog, '--title', title, '--getexistingdirectory', initial]
+        # The desktop file gives the dialog MultiTool's icon (Wayland shows a yellow "W" without one).
+        return [kdialog, '--title', title, '--desktopfile', 'multitool', '--getexistingdirectory', initial]
     if zenity:
         return [zenity, '--file-selection', '--directory', '--title', title,
                 f'--filename={initial.rstrip(os.sep)}{os.sep}']

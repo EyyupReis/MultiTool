@@ -361,3 +361,11 @@ Tamamlanınca `notify_on_complete` → `notify-send` (Linux) bildirimi.
 - Kayıt ek alanı `waiting_for` (`'bot'` | `''`). Pencere: `/mini?group=`, `/mini?collection=`.
 - Modüller: `downloads/estimate.py` (boyut), `downloads/archive.py` (inenler), `downloads/enrich.py` (etiket, kapak, SponsorBlock),
   `app/memory.py` (bellek koruması); bot doğrulaması beklemesi `ytinfo.py` + `manager._bot_blocked`.
+
+# v3.6 — sözleşme eki
+
+- `downloads/pace.py` (`<veri>/pace.json`), ayar `download.youtube_auto_pace`; `GET /api/youtube` ek: `pace`. `POST /api/youtube/verify`.
+- `POST /api/collections` ek: `confirm` → durum `confirm`; `POST /api/collections/{id}/confirm|cancel`.
+- `POST /api/downloads/bulk-action {ids, action, delete_file}`. `pause` kaydı "sonra indir" kuyruğundan çıkarır.
+- `app/window.py`: sistem Python'undaki PySide6 ile tek süreçli pencere; yoksa `--class=multitool` tarayıcı penceresi
+  (`MULTITOOL_BROWSER_WINDOW=1` zorlar). Masaüstü dosyası adı `multitool`.

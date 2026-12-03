@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MultiTool",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "Videoları ve dosyaları MultiTool ile hızlı indirin, dersleri yazıya dönüştürün.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -19,7 +19,7 @@
     "https://*/*"
   ],
   "background": {
-    "service_worker": "sw-3.5.0.js",
+    "service_worker": "sw-3.6.0.js",
     "type": "module"
   },
   "content_scripts": [

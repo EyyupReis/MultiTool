@@ -98,6 +98,46 @@ export function filterDownloads(list, { category = 'all', status = 'all', query 
     matchesQuery(record, query));
 }
 
+/** Sections of the list, top to bottom: what is stopped stands below the queue and above what is done. */
+export const SECTIONS = [
+  { id: 'active', label: 'İndiriliyor', actions: ['pause', 'cancel'] },
+  { id: 'queued', label: 'Sırada', actions: ['pause', 'cancel'] },
+  { id: 'paused', label: 'Duraklatıldı', actions: ['resume', 'cancel'] },
+  { id: 'failed', label: 'Hata verenler', actions: ['retry', 'remove'] },
+  { id: 'completed', label: 'İndirilenler', actions: ['remove'] },
+  { id: 'cancelled', label: 'İptal edilenler', actions: ['retry', 'remove'] },
+];
+
+export function sectionOf(record) {
+  const status = record?.status;
+  if (status === 'probing' || status === 'downloading' || status === 'merging') return 'active';
+  if (status === 'queued' || (status === 'paused' && record.in_queue)) return 'queued';
+  return SECTIONS.some(section => section.id === status) ? status : 'completed';
+}
+
+/** Records grouped for the list; the order inside a section is kept, the queue runs first-to-last. */
+export function arrange(records) {
+  const parts = SECTIONS.map(section => ({ ...section, records: [] }));
+  for (const record of records) parts.find(part => part.id === sectionOf(record)).records.push(record);
+  parts.find(part => part.id === 'queued').records.reverse();
+  const position = record => Number(record.queue_position) || Infinity;
+  parts.find(part => part.id === 'queued').records.sort((a, b) => (position(a) === position(b) ? 0 : position(a) - position(b)));
+  return parts.filter(part => part.records.length);
+}
+
+/** Ids an action can be used on. */
+export function actionable(records, action) {
+  const allowed = {
+    pause: record => (ACTIVE_STATUSES.has(record.status) && record.status !== 'merging')
+      || (record.status === 'paused' && record.in_queue),
+    resume: record => record.status === 'paused' && !record.awaiting_folder,
+    cancel: record => UNFINISHED_STATUSES.has(record.status),
+    retry: record => FAILED_STATUSES.has(record.status),
+    remove: () => true,
+  }[action];
+  return allowed ? records.filter(allowed).map(record => record.id) : [];
+}
+
 /** Count per category id (incl. "all"), for chip badges. */
 export function countByCategory(list) {
   const counts = Object.fromEntries(CATEGORIES.map(c => [c.id, 0]));

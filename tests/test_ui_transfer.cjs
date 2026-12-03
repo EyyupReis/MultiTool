@@ -668,13 +668,47 @@ test('v3.5 list progress window and fine settings are wired', async () => {
   assert.match(fs.readFileSync(path.join(STATIC, 'mini/shared.js'), 'utf8'), /screen-group/);
   const page = fs.readFileSync(path.join(STATIC, '../index.html'), 'utf8');
   for (const id of ['bot-banner', 'bot-title', 'bot-info', 'bot-browser', 'bot-retry', 'grp-list', 'dl-retry-all', 'dl-retry-count', 'ld-size',
-    'set-yt-browser', 'set-yt-delay', 'set-yt-delay-out', 'set-skip-have', 'set-list-folder', 'set-list-number', 'set-name-style',
+    'dl-selection', 'dl-selection-actions', 'bot-verify', 'set-yt-pace', 'set-yt-browser', 'set-yt-delay', 'set-yt-delay-out', 'set-skip-have', 'set-list-folder', 'set-list-number', 'set-name-style',
     'set-embed-meta', 'set-embed-cover', 'set-sponsor']) assert.equal(page.split(`id="${id}"`).length, 2, id);
   const { DEFAULT_SETTINGS, YOUTUBE_BROWSERS, FILENAME_STYLES, SPONSORBLOCK } = await load('logic/settings.js');
   const server = fs.readFileSync(path.join(__dirname, '../app/settings.py'), 'utf8')
     + fs.readFileSync(path.join(__dirname, '../app/sources.py'), 'utf8');
   for (const item of [...YOUTUBE_BROWSERS, ...FILENAME_STYLES, ...SPONSORBLOCK]) assert.ok(server.includes(`'${item.id}'`), item.id);
   assert.equal(DEFAULT_SETTINGS.download.youtube_browser, 'none', 'opt-in');
+});
+
+test('v3.6 sections: stopped downloads stand below the queue and above the finished ones', async () => {
+  const d = await load('logic/downloads.js');
+  const list = [['1', 'completed'], ['2', 'queued'], ['3', 'paused'], ['4', 'downloading'], ['5', 'failed'], ['6', 'queued'],
+    ['7', 'paused', true], ['8', 'cancelled'], ['9', 'merging']].map(([id, status, in_queue]) => ({ id, status, in_queue }));
+  const parts = d.arrange(list);
+  assert.deepEqual(parts.map(p => [p.id, p.records.map(r => r.id).join('')]), [['active', '49'], ['queued', '762'], ['paused', '3'],
+    ['failed', '5'], ['completed', '1'], ['cancelled', '8']]);
+  const order = parts.map(p => p.id);
+  assert.ok(order.indexOf('paused') > order.indexOf('queued') && order.indexOf('paused') < order.indexOf('completed'));
+  assert.deepEqual(d.actionable(list, 'pause'), ['2', '4', '6', '7']);
+  assert.deepEqual(d.actionable(list, 'retry'), ['5', '8']);
+  assert.equal(d.actionable(list, 'remove').length, 9);
+  assert.deepEqual(d.actionable(list, 'format'), []);
+});
+
+test('v3.6 list confirmation: count, size, time, data per hour', async () => {
+  const g = await load('logic/group.js');
+  const job = { count: 400, speed_bps: 1e6, pace_seconds: 3000, estimate: { seconds: 16000, video: { 0: [4e9, 8e9], 1080: [2e9, 6e9], 720: [1e9, 2e9] },
+    audio: [1e8, 2e8], transcript: [1e6, 2e6] } };
+  const all = g.forecast(job, { output: 'video', height: 1080 });
+  assert.deepEqual([all.count, all.low, all.high, all.takes, all.seconds], [400, 2e9, 6e9, 4000, 16000]);
+  assert.equal(Math.round(all.perHour), 3.6e9);
+  assert.equal(g.forecast(job, { output: 'video', height: 900 }).low, 1e9);
+  assert.equal(g.forecast(job, { output: 'audio' }).takes, 3000, 'the pace is slower than the line');
+  const some = g.forecast(job, { output: 'video', height: 0, limit: 100 });
+  assert.deepEqual([some.count, some.low, some.seconds], [100, 1e9, 4000]);
+  const unknown = g.forecast({ count: 3, speed_bps: 0, estimate: null }, {});
+  assert.deepEqual([unknown.high, unknown.takes, unknown.measured], [0, 0, false]);
+  assert.deepEqual([g.hours(20), g.hours(600), g.hours(5400), g.hours(7200)], ['', '10 dk', '1 sa 30 dk', '2 sa']);
+  const html = fs.readFileSync(path.join(STATIC, '../mini.html'), 'utf8');
+  const code = fs.readFileSync(path.join(STATIC, 'mini/confirm.js'), 'utf8');
+  for (const id of code.match(/for \(const id of \[([\s\S]*?)\]\) el\[id\]/)[1].match(/'([^']+)'/g)) assert.ok(html.includes(`id="cf-${id.slice(1, -1)}"`), id);
 });
 
 test('channel playlists: tab of a link, one collection per playlist, failures reported', async () => {

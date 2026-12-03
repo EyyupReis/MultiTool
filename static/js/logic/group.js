@@ -45,12 +45,46 @@ export function estimateSize(entries, selected, rates, { video, audio, transcrip
   return result;
 }
 
+/** 5400 → "1 sa 30 dk"; below a minute ''. */
+export function hours(seconds) {
+  const minutes = Math.round((Number(seconds) || 0) / 60);
+  if (minutes < 1) return '';
+  if (minutes < 60) return `${minutes} dk`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} sa${rest ? ` ${rest} dk` : ''}`;
+}
+
+/** Seconds a download of low–high bytes takes: the line or YouTube's pace, whichever is slower. */
+export function takesSeconds(size, speed, paceSeconds) {
+  const line = speed > 0 ? (size.low + size.high) / 2 / speed : 0;
+  return Math.max(line, Number(paceSeconds) || 0);
+}
+
+/** Count, size, time and data per hour of a list job ("confirm" state) for the chosen options. */
+export function forecast(job, { output = 'video', height = 0, limit = 0 }) {
+  const count = limit > 0 ? Math.min(limit, job.count) : job.count;
+  const part = job.count > 0 ? count / job.count : 0;
+  const estimate = job.estimate;
+  let range = [0, 0];
+  if (estimate) {
+    if (output === 'video') {
+      const known = Object.keys(estimate.video).map(Number).filter(Boolean).sort((a, b) => b - a);
+      range = estimate.video[String(height ? known.find(value => value <= height) ?? known.at(-1) : 0)];
+    } else range = estimate[output];
+  }
+  const size = { low: range[0] * part, high: range[1] * part };
+  const takes = takesSeconds(size, job.speed_bps, (job.pace_seconds || 0) * part);
+  return { count, ...size, seconds: estimate ? estimate.seconds * part : 0, takes: takes >= 60 ? takes : 0,
+    measured: job.speed_bps > 0, perHour: takes > 3600 ? (size.low + size.high) / 2 / takes * 3600 : 0 };
+}
+
 /** "Yaklaşık boyut ≈ 1 – 2 GB · 12 sa · diskte 120 GB boş" */
-export function sizeSummary(size, freeBytes) {
+export function sizeSummary(size, freeBytes, takes = 0) {
   const range = sizeRange([size.low, size.high]);
   if (!range) return '';
   const parts = [`Toplam boyut ${range}`];
   if (size.seconds > 0) parts.push(formatDuration(size.seconds));
+  if (hours(takes)) parts.push(`inmesi ≈ ${hours(takes)}`);
   if (freeBytes > 0) parts.push(`diskte ${formatBytes(freeBytes)} boş`);
   return parts.join(' · ');
 }

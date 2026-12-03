@@ -61,6 +61,7 @@ _limited_until = 0.0                     # YouTube asked us to slow down (429)
 BOT_PAUSES = (120.0, 300.0, 600.0, 1200.0, 1800.0)
 _bot_until = 0.0
 _bot_streak = 0
+_pace = None            # set by the download manager: counts pages, learns from checks (pace.py)
 # Browser whose YouTube session is used (the user's choice in the settings; '' = none).
 _browser = ''
 
@@ -249,6 +250,11 @@ def is_bot_check(text: object) -> bool:
     return 'not a bot' in low or 'bot olmadığınızı' in low
 
 
+def set_pace(pace) -> None:
+    global _pace
+    _pace = pace
+
+
 def bot_wait_left() -> float:
     """Seconds until a YouTube page should be tried again (0 = now)."""
     return max(0.0, _bot_until - time.monotonic())
@@ -266,6 +272,8 @@ def note_bot_check() -> float:
         if _bot_until <= time.monotonic():
             _bot_until = time.monotonic() + BOT_PAUSES[min(_bot_streak, len(BOT_PAUSES) - 1)]
             _bot_streak += 1
+    if _pace is not None:
+        _pace.note_check()
     return bot_wait_left()
 
 
@@ -480,6 +488,8 @@ def _extract_slot(url: str, page_url: str, headers: dict | None) -> dict:
     for attempt in range(2):
         try:
             _reasons.lines = []
+            if youtube and _pace is not None:
+                _pace.note_read()
             info = _read_page(config, url, reuse)
             if not info:
                 raise ValueError('Kaynakta bilgi bulunamadı.')

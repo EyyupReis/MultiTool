@@ -7,6 +7,7 @@ import { formatPercent, formatSpeed } from '../format.js';
 import {
   botText, currentLine, groupBytes, groupChips, groupCount, groupEta, groupStatus, groupTitle, groupWindowTitle,
 } from '../logic/group.js';
+import { startConfirm } from './confirm.js';
 import { closeWindow, setOffline, settings, shortFolder, showMessage, showScreen, toast } from './shared.js';
 
 const BUSY = new Set(['folder', 'listing', 'queueing']);
@@ -22,6 +23,7 @@ export function startGroup({ group = '', collection = '' }) {
   let timer = null;
   let closing = false;
   let sawActive = false;
+  let asking = false;
 
   function renderStage(job) {
     setHidden(el.stage, false);
@@ -85,6 +87,13 @@ export function startGroup({ group = '', collection = '' }) {
     if (collection) {
       const job = await get(`/api/collections/${enc(collection)}`);
       groups = job.groups || [];
+      if (job.status === 'confirm') {
+        if (!asking) startConfirm(job, { onAnswer: () => { asking = false; tick(); } });
+        asking = true;
+        return true;
+      }
+      if (asking && job.status === 'cancelled') return showEnd('İndirme başlamadı', job.message);
+      asking = false;
       if (job.progress) render(job.progress);
       if (job.status === 'failed' || (job.status === 'cancelled' && !job.progress)) {
         if (job.progress) setText(el.error, job.message);

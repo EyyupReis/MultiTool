@@ -1,11 +1,13 @@
 /*
  * MultiTool on YouTube channels and playlists — isolated world, top frame only.
  *
- * A pill on the channel header (Ana sayfa / Videolar / Shorts / Oynatma listeleri),
- * on a playlist page and on the playlist panel of a watch page. One click on Video, Ses or
+ * A pill left of YouTube's search box on channels (Ana sayfa / Videolar / Shorts / Oynatma
+ * listeleri), on a playlist page and on the playlist panel of a watch page. It can be dragged
+ * anywhere (right click: back), and stays below YouTube's own menus. One click on Video, Ses or
  * Transkript downloads everything of the section that is open. The panel first shows how many
  * videos there are and about how many gigabytes they take; after starting it shows the progress
- * (so does the pill). The app asks for the folder; nothing is downloaded before one is chosen.
+ * (so does the pill). The app shows its "how many, how large, how long, where to" window first;
+ * nothing is downloaded before that is confirmed.
  * The per-video button (content.js) is independent of this file.
  */
 (() => {
@@ -41,7 +43,7 @@
     watch: 'ytd-playlist-panel-renderer',
   };
   const COUNTS = [[0, 'Hepsi'], [10, 'En yeni 10'], [25, 'En yeni 25'], [50, 'En yeni 50'], [100, 'En yeni 100'], [500, 'En yeni 500']];
-  const BUSY = new Set(['folder', 'listing', 'queueing']);
+  const BUSY = new Set(['folder', 'listing', 'queueing', 'confirm']);
   const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
   const MASTHEAD = 64;
 
@@ -58,6 +60,10 @@
       box-shadow: 0 4px 16px rgba(0,0,0,.38), inset 0 0 0 1px rgba(255,255,255,.22); }
     .pill b { font-weight: 800; letter-spacing: .06em; }
     .pill:hover { filter: brightness(1.08); }
+    .pill { touch-action: none; }
+    .pill.dragging { cursor: grabbing; box-shadow: 0 10px 28px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.4); }
+    .pill.compact span { display: none; }
+    .pill.compact { padding: 0 12px; }
     .panel { position: fixed; pointer-events: auto; width: 312px; padding: 12px; background: var(--surface);
       border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.55); }
     .head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 650; }
@@ -158,7 +164,7 @@
   }
 
   const host = document.createElement('multitool-lists');
-  host.setAttribute('style', 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483646;pointer-events:none;');
+  host.setAttribute('style', 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2100;pointer-events:none;');
   const shadow = host.attachShadow({mode: 'closed'});
   const style = h('style', {text: STYLE});
   const layer = h('div', {class: 'root'});
@@ -187,38 +193,134 @@
     return null;
   }
 
+  const visible = (selector) => {
+    for (const node of document.querySelectorAll(selector)) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width > 20 && rect.height > 10) return rect;
+    }
+    return null;
+  };
+
+  /** Between YouTube's logo and its search box. */
+  function headerPlace(width) {
+    const search = visible('ytd-masthead yt-searchbox, ytd-masthead ytd-searchbox, ytd-masthead #search-form, ytd-masthead #center');
+    const logo = visible('ytd-masthead ytd-topbar-logo-renderer, ytd-masthead #logo');
+    if (!search || search.top > 60 || search.bottom < 0) return null;
+    const left = search.left - width - 16;
+    return left >= (logo ? logo.right + 28 : 150) ? {left, top: search.top + (search.height - 32) / 2} : null;
+  }
+
+  /** Where the pill stands when nobody moved it; null = nowhere on this page. */
+  function defaultPlace() {
+    if (page.kind === 'channel') {
+      for (const compact of [false, true]) {
+        pill.classList.toggle('compact', compact);
+        const place = headerPlace(pill.offsetWidth);
+        if (place) return place;
+      }
+      pill.classList.remove('compact');
+    }
+    const width = pill.offsetWidth;
+    const rect = anchor();
+    if (page.kind === 'watch') {
+      if (!rect) return null;                  // no visible list on this watch page
+      const top = rect.top - 40;
+      return {left: Math.min(rect.right, innerWidth) - width - 12, top: top < MASTHEAD ? rect.top + 6 : top};
+    }
+    if (rect && rect.bottom > MASTHEAD + 40 && rect.top < innerHeight - 40) {
+      return {left: Math.min(rect.right, innerWidth) - width - 12, top: Math.max(MASTHEAD, rect.top + 12)};
+    }
+    return {left: innerWidth - width - 24, top: MASTHEAD + 8};
+  }
+
   function layout() {
     frame = 0;
     if (!enabled || !page || document.fullscreenElement) {
       pill.hidden = true;
       return;
     }
-    const rect = anchor();
-    if (page.kind === 'watch' && !rect) {     // no visible list on this watch page
+    pill.hidden = false;
+    const base = defaultPlace();
+    if (!base) {
       pill.hidden = true;
       closePanel();
       return;
     }
-    pill.hidden = false;
-    const width = pill.offsetWidth;
-    let left = innerWidth - width - 24;
-    let top = MASTHEAD + 8;
-    if (rect && rect.bottom > MASTHEAD + 40 && rect.top < innerHeight - 40) {
-      left = Math.min(rect.right, innerWidth) - width - 12;
-      // Above the list panel of a watch page, inside a channel / playlist header.
-      top = page.kind === 'watch' ? rect.top - 38 : rect.top + 12;
-      if (page.kind === 'watch' && top < MASTHEAD) top = rect.top + 6;
-    }
-    pill.style.left = `${Math.round(Math.max(8, left))}px`;
-    pill.style.top = `${Math.round(Math.max(page.kind === 'watch' ? 8 : MASTHEAD, top))}px`;
+    const moved = drag?.place || places[page.kind] || {dx: 0, dy: 0};
+    pill.style.left = `${Math.round(Math.max(4, Math.min(document.documentElement.clientWidth - pill.offsetWidth - 4, base.left + moved.dx)))}px`;
+    pill.style.top = `${Math.round(Math.max(4, Math.min(innerHeight - 36, base.top + moved.dy)))}px`;
     if (panel) {
       const box = pill.getBoundingClientRect();
       const tall = panel.node.offsetHeight;
       const below = box.bottom + 8;
-      panel.node.style.left = `${Math.round(Math.max(8, Math.min(box.right - 312, innerWidth - 320)))}px`;
-      panel.node.style.top = `${Math.round(Math.max(8, Math.min(below, innerHeight - tall - 8)))}px`;
+      const top = below + tall <= innerHeight - 8 ? below : box.top - tall - 8;
+      panel.node.style.left = `${Math.round(Math.max(8, Math.min(box.right - 312, document.documentElement.clientWidth - 320)))}px`;
+      panel.node.style.top = `${Math.round(Math.max(8, Math.min(top, innerHeight - tall - 8)))}px`;
     }
   }
+
+  /* Dragging: kept as a distance from the default place, per kind of page. */
+  const PLACES_KEY = 'listPillPlaces';
+  let places = {};
+  let drag = null;            // {x, y, start: {dx, dy}, place}
+  let justDragged = false;
+  try {
+    chrome.storage.local.get(PLACES_KEY).then((stored) => {
+      for (const [kind, place] of Object.entries(stored?.[PLACES_KEY] || {})) {
+        if (Number.isFinite(place?.dx) && Number.isFinite(place?.dy)) places[kind] = {dx: place.dx, dy: place.dy};
+      }
+      schedule();
+    }, () => {});
+  } catch { /* default places */ }
+  function savePlaces() {
+    try { chrome.storage.local.set({[PLACES_KEY]: places}); } catch { /* best effort */ }
+  }
+  pill.title = 'Sürükleyerek taşı · sağ tık: varsayılan yere döndür';
+  const onMove = (event) => {
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.place && Math.hypot(dx, dy) < 5) return;
+    if (!drag.place) {
+      try { pill.setPointerCapture(event.pointerId); } catch { /* not capturable */ }
+      pill.classList.add('dragging');
+      closePanel();
+    }
+    drag.place = {dx: drag.start.dx + dx, dy: drag.start.dy + dy};
+    schedule();
+  };
+  const onDrop = () => {
+    removeEventListener('pointermove', onMove, true);
+    removeEventListener('pointerup', onDrop, true);
+    removeEventListener('pointercancel', onDrop, true);
+    if (drag?.place && page) {
+      // What is seen counts: not a distance beyond the edge of the window.
+      const base = defaultPlace();
+      if (base) places[page.kind] = {dx: parseFloat(pill.style.left) - base.left, dy: parseFloat(pill.style.top) - base.top};
+      savePlaces();
+      justDragged = true;
+      setTimeout(() => (justDragged = false), 0);
+    }
+    drag = null;
+    pill.classList.remove('dragging');
+    schedule();
+  };
+  pill.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !event.isTrusted || !page) return;
+    const base = defaultPlace();
+    if (!base) return;
+    drag = {x: event.clientX, y: event.clientY, place: null,
+      start: {dx: parseFloat(pill.style.left) - base.left, dy: parseFloat(pill.style.top) - base.top}};
+    addEventListener('pointermove', onMove, true);
+    addEventListener('pointerup', onDrop, true);
+    addEventListener('pointercancel', onDrop, true);
+  });
+  pill.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    if (page) delete places[page.kind];
+    savePlaces();
+    schedule();
+  });
 
   function schedule() {
     if (!frame) frame = requestAnimationFrame(layout);
@@ -253,6 +355,7 @@
     if (progress && (progress.status === 'active' || progress.status === 'paused')) {
       return `${progress.counts.completed}/${progress.total - progress.counts.cancelled} · %${Math.floor(progress.percent)}`;
     }
+    if (running?.key === pageKey && running.job?.status === 'confirm') return 'Onayını bekliyor';
     if (running?.key === pageKey && running.job && BUSY.has(running.job.status)) return 'Hazırlanıyor…';
     return PILL_LABELS[page.kind === 'channel' ? page.tab : 'playlist'];
   }
@@ -350,10 +453,16 @@
           : estimate?.shorts === preview.count ? 'Shorts' : 'video';
         info.replaceChildren(h('b', {text: `${preview.count.toLocaleString('tr-TR')} ${noun}`}));
         const size = estimate?.video[quality.value];
-        const parts = [estimate && duration(estimate.seconds) && `${estimate.unknown ? '≈ ' : ''}${duration(estimate.seconds)}`,
+        const middle = size ? (size[0] + size[1]) / 2 : 0;
+        const takes = preview.speed_bps > 0 ? Math.max(middle / preview.speed_bps, preview.pace_seconds || 0) : preview.pace_seconds || 0;
+        const parts = [estimate && duration(estimate.seconds) && `${estimate.unknown ? '≈ ' : ''}${duration(estimate.seconds)} izleme`,
           preview.free_bytes && `diskte ${bytes(preview.free_bytes)} boş`,
           preview.have ? `${preview.have} tanesi zaten inmiş` : ''].filter(Boolean);
         info.append(parts.length ? ` · ${parts.join(' · ')}` : '');
+        if (takes >= 60) {
+          info.append(h('div', {}, `İnmesi ${preview.speed_bps > 0 ? '≈' : 'en az'} `, h('b', {text: duration(takes)}),
+            middle > 0 && takes > 3600 ? ` · saatte ≈ ${bytes(middle / takes * 3600)}` : ''));
+        }
         if (estimate) {
           sizes.video.textContent = range(size);
           sizes.audio.textContent = range(estimate.audio);
@@ -390,7 +499,7 @@
     mine.show = (job) => {
       const data = job.progress;
       progress.hidden = !data;
-      lock(BUSY.has(job.status));
+      lock(BUSY.has(job.status) && job.status !== 'confirm');
       if (data) {
         const active = data.counts.running + data.counts.waiting > 0;
         fill.style.width = `${Math.max(0, Math.min(100, data.percent))}%`;
@@ -473,7 +582,7 @@
   }
 
   pill.addEventListener('click', (event) => {
-    if (!event.isTrusted) return;
+    if (!event.isTrusted || justDragged) return;
     if (panel) closePanel();
     else if (page) openPanel();
     schedule();

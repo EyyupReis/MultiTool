@@ -73,6 +73,7 @@ from .categories import FOLDER_NAMES, category_for, is_direct_file_name
 from .files import choose_filename, filename_from_url, publish_file, sanitize_filename
 from . import captions, estimate, fast_media, ytinfo
 from .archive import Archive
+from .pace import Pace
 from .media_task import detect_direct, run_media_download
 from .segmented import (MIN_SPLIT, STALL_TIMEOUT, BotBlocked, DownloadFailed, DownloadStopped, HTTPStatusFailure, RateLimiter,
                         SegmentedDownloader, build_headers, make_client, probe_url, rebind_state)
@@ -230,8 +231,11 @@ class DownloadManager:
         # YouTube pages being read right now, and when the next one may start (youtube_delay).
         self._reading: set[str] = set()
         self._youtube_next = 0.0
+        self.pace = Pace(root.parent / 'pace.json')
+        ytinfo.set_pace(self.pace)
+        self._speed = 0.0                               # usual total speed, see typical_speed()
         self.archive = Archive(root.parent / 'archive.json')
-        ytinfo.set_browser(settings.section('download')['youtube_browser'])
+        self._set_browser(settings.section('download')['youtube_browser'])
         # Speech-to-text fallback for videos without captions: (audio file, title) → job id.
         self.transcriber = transcriber
         settings.subscribe(self._settings_changed)
@@ -298,9 +302,13 @@ class DownloadManager:
     def _next_order(self) -> int:
         return max((r.get('order') for r in self.records.values() if isinstance(r.get('order'), int)), default=0) + 1
 
+    def _set_browser(self, browser: str) -> None:
+        ytinfo.set_browser(browser)
+        self.pace.set_mode(bool(ytinfo.browser()))
+
     def _settings_changed(self, values: dict) -> None:
         self.limiter.set_rate(self._rate_limit(values))
-        ytinfo.set_browser(values['download']['youtube_browser'])
+        self._set_browser(values['download']['youtube_browser'])
         with self.wake:
             self.wake.notify_all()
 
@@ -616,6 +624,8 @@ class DownloadManager:
             record = self._record(id)
             status = record['status']
             if status == 'paused':
+                if record.get('in_queue'):      # taken out of the "download later" queue
+                    self._update(id, in_queue=False, message='Duraklatıldı.')
                 return self.public(record)
             if status not in ACTIVE:
                 raise DownloadConflict('Bu indirme duraklatılamaz.')
@@ -624,7 +634,8 @@ class DownloadManager:
                 task.stop = 'pause'
             message = 'Duraklatıldı.' if record.get('resumable') or status == 'queued' else \
                 'Duraklatıldı. Sunucu kaldığı yerden devam etmeyi desteklemiyor; devam edince baştan başlar.'
-            self._update(id, status='paused', speed_bps=0, eta_seconds=None, active_connections=0, message=message)
+            self._update(id, status='paused', speed_bps=0, eta_seconds=None, active_connections=0, message=message,
+                         in_queue=False)
             return self.public(record)
 
     def resume(self, id: str) -> dict[str, Any]:
@@ -710,7 +721,7 @@ class DownloadManager:
                          active_connections=0, downloaded_bytes=0, segments=[], finished_at=now())
             return self.public(record)
 
-    def delete(self, id: str, delete_file: bool = False) -> dict[str, Any]:
+    def delete(self, id: str, delete_file: bool = False, wait: bool = True) -> dict[str, Any]:
         with self.wake:
             record = self._record(id)
             removed_file = False
@@ -728,13 +739,40 @@ class DownloadManager:
                 self.pending_delete.add(id)  # the worker removes the folder when it exits
                 # A finished (or quickly stopping) worker exits within moments: wait for it so the
                 # folder is gone when this call returns; slow workers clean up on their own.
-                self.wake.wait_for(lambda: id not in self.tasks, timeout=3.0)
+                if wait:
+                    self.wake.wait_for(lambda: id not in self.tasks, timeout=3.0)
                 if id not in self.tasks:
                     self.pending_delete.discard(id)
                     shutil.rmtree(self.directory(id), ignore_errors=True)
             else:
                 shutil.rmtree(self.directory(id), ignore_errors=True)
             return {'deleted': True, 'file_deleted': removed_file}
+
+    def bulk_action(self, ids: list[str], action: str, delete_file: bool = False) -> dict[str, int]:
+        """``pause`` / ``resume`` / ``cancel`` / ``retry`` / ``remove`` for the chosen downloads."""
+        allowed = {'pause': ACTIVE, 'resume': {'paused'}, 'cancel': ACTIVE | {'paused', 'failed'},
+                   'retry': {'failed', 'cancelled'}}
+        if action != 'remove' and action not in allowed:
+            raise ValueError(action)
+        changed = files = failed = 0
+        for id in dict.fromkeys(ids):
+            with self.wake:
+                record = self.records.get(id)
+                if record is None:
+                    continue
+                queued = action == 'pause' and record['status'] == 'paused' and record.get('in_queue')
+                if action != 'remove' and not queued and (record['status'] not in allowed[action] or
+                                           (action == 'resume' and record.get('awaiting_folder'))):
+                    continue
+                try:
+                    if action == 'remove':
+                        files += self.delete(id, delete_file, wait=False)['file_deleted']
+                    else:
+                        getattr(self, action)(id)
+                    changed += 1
+                except (DownloadConflict, OSError):
+                    failed += 1
+        return {'changed': changed, 'files_deleted': files, 'failed': failed, 'total': len(ids)}
 
     def clear(self) -> dict[str, int]:
         with self.wake:
@@ -903,6 +941,10 @@ class DownloadManager:
         average = sum(sure) / len(sure) if sure else 0
         expected = int(sum(value or average for value in totals))
         left = max(0, expected - done)
+        eta = left / speed if speed > 0 else None
+        unread = sum(1 for r in records if r['status'] == 'queued' and self._is_youtube(r))
+        if unread and eta is not None and self.settings.section('download')['youtube_auto_pace']:
+            eta = max(eta, self.pace.seconds_for(unread))
         active = counts['running'] + counts['waiting']
         wanted = len(totals)
         bot = any(r['status'] == 'queued' and self._is_youtube(r) for r in records) and ytinfo.bot_blocked()
@@ -911,7 +953,7 @@ class DownloadManager:
             'id': id, 'title': str(ordered[0]['group'].get('title') or 'Liste'), 'total': len(records),
             'counts': counts, 'downloaded_bytes': done, 'total_bytes': expected or None,
             'estimated': any(not r.get('total_bytes') for r in records if r['status'] != 'cancelled'),
-            'speed_bps': speed, 'eta_seconds': int(left / speed) if speed > 0 else None,
+            'speed_bps': speed, 'eta_seconds': None if eta is None else int(eta),
             'percent': round(100 * fractions / wanted, 1) if wanted else 0.0,
             'status': 'active' if active else 'paused' if counts['paused'] else 'failed' if counts['failed'] else
                       'completed' if counts['completed'] else 'cancelled',
@@ -933,7 +975,7 @@ class DownloadManager:
                          if r['status'] == 'failed' and self._is_youtube(r) and 'bot değilim' in str(r.get('error')))
         blocked = ytinfo.bot_blocked()
         return {'blocked': blocked, 'wait_seconds': int(ytinfo.bot_wait_left()), 'waiting': waiting if blocked else 0,
-                'failed': failed, 'browser': ytinfo.browser() or 'none'}
+                'failed': failed, 'browser': ytinfo.browser() or 'none', 'pace': self.pace.status()}
 
     def youtube_retry(self) -> dict[str, Any]:
         """Try YouTube now (one video first), including the ones the check had failed before."""
@@ -1080,6 +1122,7 @@ class DownloadManager:
         while not self._stopping.is_set():
             with self.wake:
                 limit = self.settings.section('download')['max_concurrent']
+                self._measure_speed()
                 # Videos the "not a bot" check stopped go behind the others.
                 queued = sorted((r for r in self.records.values() if r['status'] == 'queued' and r['id'] not in self.tasks),
                                 key=lambda r: (r.get('bot_waits') or 0, r.get('order') or 0, r['created_at']))
@@ -1121,7 +1164,30 @@ class DownloadManager:
             return True
         if ytinfo.bot_blocked() and (ytinfo.bot_wait_left() > 0 or self._reading):
             return False
-        return time.monotonic() >= self._youtube_next
+        if time.monotonic() < self._youtube_next:
+            return False
+        if not self.settings.section('download')['youtube_auto_pace'] or ytinfo.has(record['url']):
+            return True
+        # One page at a time once more than a handful was read, below YouTube's hourly limit.
+        return self.pace.wait() <= 0 and (not self._reading or self.pace.relaxed())
+
+    def _measure_speed(self) -> None:
+        """Usual total speed while downloading (a slow moving average; lock held)."""
+        speed = sum(int(r.get('speed_bps') or 0) for id in self.tasks
+                    if (r := self.records.get(id)) and r['status'] == 'downloading')
+        if speed > 50_000:
+            self._speed = speed if not self._speed else self._speed * 0.97 + speed * 0.03
+
+    def typical_speed(self) -> int:
+        """Bytes per second to expect; 0 before anything was ever downloaded."""
+        with self.lock:
+            if self._speed:
+                return int(self._speed)
+            done = sorted((r for r in self.records.values()
+                           if r['status'] == 'completed' and (r.get('total_bytes') or 0) > 1_000_000),
+                          key=lambda r: r.get('finished_at') or '')[-20:]
+            speeds = sorted(value for r in done if (value := self.public(r).get('average_speed_bps')))
+        return int(speeds[len(speeds) // 2]) if speeds else 0
 
     @staticmethod
     def _is_light(record: dict[str, Any] | None) -> bool:
@@ -1138,6 +1204,9 @@ class DownloadManager:
             id = record['id']
             if record.get('mode') != 'media' or id in self._read_ahead_done:
                 continue
+            if self._is_youtube(record) and self.settings.section('download')['youtube_auto_pace'] \
+                    and not self.pace.relaxed() and (self._reading or self.pace.wait() > 0):
+                return
             self._read_ahead_done.add(id)
             self._read_ahead_running += 1
             threading.Thread(target=self._read_one, args=(record['url'], record.get('page_url', ''), self._secret(id)),

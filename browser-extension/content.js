@@ -1,9 +1,9 @@
 /*
  * MultiTool overlay — runs in the isolated world only.
  *
- * Adds a small "MT ⤓" pill to the top-right corner of <video>/<audio>
- * elements (on hover; on video players such as YouTube it sits on the
- * player's corner and follows it into fullscreen). "MT" opens the menu
+ * Adds a small "MT ⤓" pill to <video>/<audio> elements (on hover and when a
+ * video starts). It sits outside the picture, on the top edge of the player,
+ * can be dragged anywhere and follows the player into fullscreen. "MT" opens the menu
  * ("Yazıya dönüştür · <model>", "İndir"); the arrow opens the download view
  * directly (IDM's "download this video"): real qualities up to 8K from
  * POST /api/media/probe (labels computed by core.js in the service worker),
@@ -44,20 +44,27 @@
     }
     .pill {
       position: fixed; pointer-events: auto; display: inline-flex; align-items: stretch;
-      height: 26px; border-radius: 999px; overflow: hidden;
-      background: var(--accent); color: #fff;
-      box-shadow: 0 4px 16px rgba(0,0,0,.38), inset 0 0 0 1px rgba(255,255,255,.22);
-      opacity: 0; visibility: hidden; transform: translateY(-3px) scale(.95);
-      transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s;
+      height: 28px; border-radius: 999px; overflow: hidden; color: #fff; background: var(--accent);
+      box-shadow: 0 4px 14px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.22);
+      opacity: 0; visibility: hidden; transform: translateY(2px);
+      transition: opacity .14s ease, transform .14s ease, visibility .14s, border-radius .14s ease;
     }
-    .pill.show { opacity: .94; visibility: visible; transform: none; transition-delay: 0s; }
-    .pill:hover, .pill.open { opacity: 1; box-shadow: 0 6px 20px rgba(109,93,252,.45), inset 0 0 0 1px rgba(255,255,255,.3); }
-    .pill button { all: unset; display: inline-flex; align-items: center; cursor: pointer; color: #fff;
-      font: 800 11.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Noto Sans", sans-serif; letter-spacing: .06em; }
-    .pill .main { padding: 0 9px 0 11px; }
-    .pill .quick { padding: 0 9px 0 7px; border-left: 1px solid rgba(255,255,255,.28); }
-    .pill .quick svg { width: 14px; height: 14px; stroke-width: 2.4; }
-    .pill button:hover { background: rgba(255,255,255,.14); }
+    .pill.show { opacity: 1; visibility: visible; transform: none; }
+    /* A tab on the edge of the frame: outside the picture, clearly part of this video. */
+    .pill[data-side="top"] { border-radius: 11px 11px 0 0; box-shadow: 0 -3px 12px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.2); }
+    .pill[data-side="bottom"] { border-radius: 0 0 11px 11px; }
+    .pill button {
+      all: unset; box-sizing: border-box; display: grid; place-items: center; cursor: pointer;
+      font-weight: 800; font-size: 11.5px; letter-spacing: .06em; line-height: 1;
+    }
+    .pill .main { padding: 0 10px 0 13px; }
+    .pill .quick { width: 32px; border-left: 1px solid rgba(255,255,255,.25); }
+    .pill .quick svg { width: 15px; height: 15px; }
+    .pill button:hover, .pill.open button[aria-expanded="true"] { background: rgba(255,255,255,.16); }
+    .frame { position: fixed; pointer-events: none; border-radius: 12px; opacity: 0; transition: opacity .14s ease;
+      box-shadow: 0 0 0 2px rgba(124,108,255,.95), 0 0 0 5px rgba(34,211,238,.25); }
+    .frame.show { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .pill, .frame { transition: none; } }
     .pill { touch-action: none; cursor: grab; }
     .pill.dragging, .pill.dragging button { cursor: grabbing; }
     .pill.dragging { opacity: 1; transition: none; box-shadow: 0 10px 28px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.4); }
@@ -273,6 +280,7 @@
   let host = null;
   let shadow = null;
   let layer = null;
+  let frameBox = null;
   let panel = null; // {media, node, close(), showView(view)}
   let frame = 0;
   let scanTimer = 0;
@@ -282,49 +290,112 @@
   const pills = new Map(); // media element → pill group
 
   /* ------------------------- draggable position ------------------------- */
-  // Press and drag the pill anywhere over the video; where it is dropped is kept for this
-  // site (as fractions of the player, so it stays in the same spot at any size).
-  // Right click puts it back to the default corner.
-  const POSITION_KEY = `pillPosition:${location.hostname}`;
+  // Press and drag the pill anywhere; where it is dropped is kept for this site and for this
+  // kind of player (page player, mini player, hover preview, Shorts, fullscreen), as
+  // fractions of the player. Right click puts it back: outside the frame, on its top edge.
+  const PLACES_KEY = `pillPlaces:${location.hostname}`;
   const DRAG_THRESHOLD = 5;
-  let savedPosition = null; // {fx, fy} in 0..1
-  let drag = null;          // {pill, startX, startY, left, top, moved, position}
+  const PILL = 28;
+  const YOUTUBE = /(^|\.)youtube\.com$/.test(location.hostname);
+  // Above YouTube's header (2020), below its menus and dialogs (2202).
+  const LAYER = YOUTUBE ? 2100 : 2147483647;
+  const MENUS = YOUTUBE
+    ? '.ytp-popup'
+    : '[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"],dialog[open],[popover]';
+  let places = {};          // kind → {fx, fy}
+  let drag = null;          // {pill, media, startX, startY, left, top, moved, place}
   let justDragged = false;
+  const memory = new WeakMap(); // media → {rect, box, shown, kind, link, playUntil}
 
-  const clamp01 = (value) => Math.min(1, Math.max(0, value));
-  function validPosition(value) {
-    return value && Number.isFinite(value.fx) && Number.isFinite(value.fy)
-      ? {fx: clamp01(value.fx), fy: clamp01(value.fy)}
-      : null;
+  const limit = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
+  function validPlaces(value) {
+    const result = {};
+    for (const [kind, place] of Object.entries(value && typeof value === 'object' ? value : {})) {
+      if (Number.isFinite(place?.fx) && Number.isFinite(place?.fy)) {
+        result[kind] = {fx: limit(place.fx, -2, 3), fy: limit(place.fy, -2, 3)};
+      }
+    }
+    return result;
   }
   try {
-    chrome.storage.local.get(POSITION_KEY).then((stored) => {
-      savedPosition = validPosition(stored?.[POSITION_KEY]);
+    chrome.storage.local.get(PLACES_KEY).then((stored) => {
+      places = validPlaces(stored?.[PLACES_KEY]);
       scheduleLayout();
     }, () => {});
   } catch {
-    /* storage unavailable: default corner */
+    /* storage unavailable: default places */
   }
-  function savePosition(position) {
-    savedPosition = position;
+  function savePlace(kind, place) {
+    if (place) places[kind] = place;
+    else delete places[kind];
     try {
-      if (position) chrome.storage.local.set({[POSITION_KEY]: position});
-      else chrome.storage.local.remove(POSITION_KEY);
+      chrome.storage.local.set({[PLACES_KEY]: places});
     } catch {
       /* best effort */
     }
   }
 
-  /** YouTube hover previews keep mute / captions in the top-right corner. */
-  function isPreview(media) {
-    return !!media.closest?.('#inline-preview-player, ytd-video-preview, #video-preview, ytd-moving-thumbnail-renderer');
+  const PREVIEW = '#inline-preview-player, ytd-video-preview, #video-preview, ytd-moving-thumbnail-renderer';
+  function kindOf(media) {
+    if (document.fullscreenElement?.contains(media)) return 'full';
+    if (media.closest?.(PREVIEW)) return 'preview';
+    if (media.closest?.('ytd-miniplayer, .ytp-player-minimized')) return 'mini';
+    if (media.closest?.('ytd-reel-video-renderer, ytd-shorts, #shorts-player')) return 'shorts';
+    return 'player';
   }
 
-  /** Free area inside the player where the pill may sit. */
-  function track(rect, width) {
-    const margin = 8;
-    return {left: rect.left + margin, top: rect.top + margin,
-      spanX: Math.max(0, rect.width - width - margin * 2), spanY: Math.max(0, rect.height - 26 - margin * 2)};
+  /** Address of the video inside this player when it is not the page's own (YouTube). */
+  function videoLink(media, kind) {
+    if (!YOUTUBE || kind === 'player' || kind === 'full') return '';
+    const scope = kind === 'preview' ? media.closest('ytd-video-preview, #video-preview, ytd-moving-thumbnail-renderer') : media.closest('.html5-video-player, ytd-miniplayer');
+    const links = [...(scope?.querySelectorAll('a#media-container-link[href], a.ytp-title-link[href], a[href*="/watch?v="], a[href^="/shorts/"]') || [])];
+    if (kind === 'preview') {
+      const rect = media.getBoundingClientRect();
+      for (const node of document.elementsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)) {
+        const card = node.closest?.('ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer, yt-lockup-view-model');
+        const link = node.closest?.('a[href]') || card?.querySelector('a[href*="/watch?v="], a[href*="/shorts/"]');
+        if (link) links.push(link);
+      }
+    }
+    for (const link of links) {
+      const href = httpUrl(link.href);
+      if (href && /\/(watch\?|shorts\/)/.test(href)) return href;
+    }
+    return '';
+  }
+
+  /** Lowest point of a header that stays at the top of the page. */
+  function headerBottom() {
+    if (!YOUTUBE || document.fullscreenElement) return 0;
+    const rect = document.querySelector('#masthead-container, ytd-masthead')?.getBoundingClientRect();
+    return rect && rect.top <= 1 && rect.height < 120 ? Math.max(0, rect.bottom) : 0;
+  }
+
+  /** Default place of the pill of a video: outside the frame, touching it. */
+  function dock(rect, width, kind) {
+    const header = headerBottom();
+    const left = limit(rect.right - width - 14, 4, innerWidth - width - 4);
+    if (kind !== 'full') {
+      if (rect.top - PILL >= header - 8) return {left, top: rect.top - PILL + 1, side: 'top'};
+      if (rect.bottom + PILL <= innerHeight && rect.bottom > header + 40) return {left, top: rect.bottom - 1, side: 'bottom'};
+      if (rect.right + 8 + width <= innerWidth - 4) {
+        return {left: rect.right + 8, top: Math.max(rect.top, header) + 12, side: ''};
+      }
+    }
+    return {left: Math.min(rect.right, innerWidth) - width - 12, top: Math.max(rect.top, header) + 12, side: ''};
+  }
+
+  /** A menu or dialog of the page lies over the pill: it goes out of the way. */
+  function covered(box, media) {
+    const y = (box.top + box.bottom) / 2;
+    for (const x of [box.left + 6, (box.left + box.right) / 2, box.right - 6]) {
+      for (const node of document.elementsFromPoint(x, y)) {
+        if (node === host) continue;
+        const menu = node.closest?.(MENUS);
+        if (menu && !menu.contains(media)) return true;
+      }
+    }
+    return false;
   }
 
   function makeDraggable(pill, media) {
@@ -332,7 +403,7 @@
     pill.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !event.isTrusted) return;
       drag = {pill, media, startX: event.clientX, startY: event.clientY,
-        left: parseFloat(pill.style.left) || 0, top: parseFloat(pill.style.top) || 0, moved: false, position: null};
+        left: parseFloat(pill.style.left) || 0, top: parseFloat(pill.style.top) || 0, moved: false, place: null};
       // Never capture the pointer here: a captured pointer sends the click to the pill itself,
       // so the buttons inside would never be clicked. It is captured once a drag really begins.
       addEventListener('pointermove', onMove, true);
@@ -354,11 +425,10 @@
         pill.classList.add('dragging');
         panel?.close();
       }
-      const {rect} = mediaRect(media);
-      const area = track(rect, pill.offsetWidth || 64);
-      drag.position = {
-        fx: area.spanX ? clamp01((drag.left + dx - area.left) / area.spanX) : 1,
-        fy: area.spanY ? clamp01((drag.top + dy - area.top) / area.spanY) : 0,
+      const rect = memory.get(media)?.rect || media.getBoundingClientRect();
+      drag.place = {
+        fx: (drag.left + dx - rect.left) / Math.max(1, rect.width),
+        fy: (drag.top + dy - rect.top) / Math.max(1, rect.height),
       };
       scheduleLayout();
     };
@@ -367,8 +437,8 @@
       removeEventListener('pointerup', finish, true);
       removeEventListener('pointercancel', finish, true);
       if (!drag || drag.pill !== pill) return;
-      if (drag.moved && drag.position) {
-        savePosition(drag.position);
+      if (drag.moved && drag.place) {
+        savePlace(memory.get(media)?.kind || 'player', drag.place);
         justDragged = true;            // the click that follows a drag must not open the menu
         setTimeout(() => (justDragged = false), 0);
       }
@@ -384,7 +454,7 @@
     pill.addEventListener('contextmenu', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      savePosition(null);
+      savePlace(memory.get(media)?.kind || 'player', null);
       scheduleLayout();
     });
   }
@@ -392,11 +462,12 @@
   function ensureHost() {
     if (host?.isConnected) return;
     host = document.createElement('multitool-overlay');
-    host.setAttribute('style', 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647;pointer-events:none;');
+    host.setAttribute('style', `all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:${LAYER};pointer-events:none;`);
     shadow = host.attachShadow({mode: 'closed'});
     const style = document.createElement('style');
     style.textContent = STYLE;
-    layer = h('div', {class: 'root'});
+    frameBox = h('div', {class: 'frame', 'aria-hidden': 'true'});
+    layer = h('div', {class: 'root'}, frameBox);
     shadow.append(style, layer);
     // Keep our clicks and key presses away from page handlers.
     for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'keypress', 'wheel']) {
@@ -457,7 +528,7 @@
 
   function layout() {
     frame = 0;
-    if (!enabled) return;
+    if (!enabled || !host) return;
     if (location.href !== shownHref) {
       // Another video without a reload (YouTube): the open menu belongs to the old one.
       shownHref = location.href;
@@ -466,6 +537,7 @@
     placeHost();
     const fullscreen = document.fullscreenElement;
     const canShowInFullscreen = !!fullscreenParent();
+    let framed = null;
     for (const [media, pill] of pills) {
       if (!media.isConnected) {
         pill.remove();
@@ -473,45 +545,63 @@
         if (panel?.media === media) panel.close();
         continue;
       }
-      const {rect, visible, isVideo, player} = mediaRect(media);
-      const width = pill.offsetWidth || 64;
-      let top;
-      let left;
-      const custom = drag?.pill === pill && drag.position ? drag.position : savedPosition;
-      if ((isVideo || rect.height >= 40) && custom) {
-        // Where the user dropped it (kept per site, relative to the player).
-        const area = track(rect, width);
-        top = Math.min(Math.max(area.top + custom.fy * area.spanY, 0), innerHeight - 26);
-        left = Math.min(area.left + custom.fx * area.spanX, innerWidth - width - 4);
-      } else if (isVideo && isPreview(media)) {
-        // YouTube hover preview: top-left, so its mute / captions buttons stay reachable.
-        top = Math.max(rect.top, 0) + 10;
-        left = Math.max(rect.left, 0) + 10;
-      } else if (isVideo || rect.height >= 40) {
-        // Top-right corner of the player, clear of YouTube's top chrome.
-        top = Math.max(rect.top, 0) + 12;
-        left = Math.min(rect.right, innerWidth) - width - 12;
+      const known = memory.get(media) || {};
+      const open = panel?.media === media;
+      const dragging = drag?.pill === pill && drag.moved;
+      const overOld = !!known.box && known.shown && inside(known.box, pointer.x, pointer.y, 5);
+      const now = mediaRect(media);
+      let {rect, visible} = now;
+      let kind = kindOf(media);
+      // A hover preview ends as soon as the pointer leaves the thumbnail, and its <video> moves
+      // on to the next card: while the pill or its menu is in use both stay where they were.
+      const held = known.kind === 'preview' && known.rect && (open || dragging || overOld);
+      if (held) {
+        rect = known.rect;
+        kind = 'preview';
+        visible = true;
+      }
+      const {isVideo, player} = now;
+      const width = pill.offsetWidth || 66;
+      const movable = isVideo || rect.height >= 40;
+      let place;
+      const custom = dragging && drag.place ? drag.place : places[kind];
+      if (movable && custom) {
+        place = {left: rect.left + custom.fx * rect.width, top: rect.top + custom.fy * rect.height, side: ''};
+      } else if (movable) {
+        place = dock(rect, width, kind);
       } else {
         // Short audio bar: sit just to its right, or above when there is no room.
         const roomRight = rect.right + 8 + width <= innerWidth;
-        top = roomRight ? rect.top + (rect.height - 26) / 2 : rect.top - 32;
-        left = roomRight ? rect.right + 8 : rect.right - width;
+        place = {top: roomRight ? rect.top + (rect.height - PILL) / 2 : rect.top - PILL - 6,
+          left: roomRight ? rect.right + 8 : rect.right - width, side: ''};
       }
-      const pillRect = {left, top, right: left + width, bottom: top + 26};
-      const onPill = inside(pillRect, pointer.x, pointer.y, 6);
+      const left = limit(place.left, 4, innerWidth - width - 4);
+      const top = limit(place.top, 0, innerHeight - PILL);
+      const box = {left, top, right: left + width, bottom: top + PILL};
+      const onPill = inside(box, pointer.x, pointer.y, known.shown ? 6 : 0);
       const hovered = onPill || inside(rect, pointer.x, pointer.y, 6);
-      const open = panel?.media === media;
+      const started = !!known.playUntil && known.playUntil > Date.now() && kind !== 'preview';
       // YouTube hides its controls after a while; hide with them (IDM-like),
       // but never while the pointer is on the pill itself.
-      const idle = !onPill && !!player?.classList?.contains('ytp-autohide');
+      const idle = !onPill && !started && !!player?.classList?.contains('ytp-autohide');
       const fsOk = !fullscreen || (canShowInFullscreen && fullscreen.contains(media));
-      const dragging = drag?.pill === pill && drag.moved;
-      const show = visible && fsOk && (dragging || open || ((hovered || !isVideo) && !idle));
+      let show = visible && fsOk && (dragging || open || ((hovered || started || !isVideo) && !idle));
+      if (show && !dragging && !open && covered(box, media)) show = false;
       pill.style.top = `${Math.round(top)}px`;
-      pill.style.left = `${Math.round(Math.max(4, left))}px`;
+      pill.style.left = `${Math.round(left)}px`;
+      pill.dataset.side = show && left === place.left && top === place.top ? place.side : '';
       pill.classList.toggle('show', show);
       for (const button of pill.querySelectorAll('button')) button.tabIndex = show ? 0 : -1;
+      if (show && isVideo && (onPill || dragging || open)) framed = rect;
+      memory.set(media, {...known, rect, box, shown: show, kind,
+        link: held ? known.link : show ? videoLink(media, kind) : known.link || ''});
       if (open && (!visible || !fsOk)) panel.close();
+    }
+    // Which video the pill belongs to: a thin frame around it while the pill is in use.
+    frameBox.classList.toggle('show', !!framed && !fullscreen);
+    if (framed) {
+      Object.assign(frameBox.style, {left: `${framed.left}px`, top: `${framed.top}px`,
+        width: `${framed.width}px`, height: `${framed.height}px`});
     }
     if (panel) placePanel();
   }
@@ -566,6 +656,16 @@
     scheduleLayout();
   }
 
+  const onPlay = (event) => {
+    // Shown for a moment when a video starts; afterwards only while the pointer is on it.
+    const media = event.target;
+    if (event.type === 'play' && media instanceof HTMLVideoElement) {
+      memory.set(media, {...memory.get(media), playUntil: Date.now() + 3500});
+    }
+    scheduleScan();
+    scheduleLayout();
+  };
+
   function scheduleScan() {
     if (enabled && !scanTimer) scanTimer = setTimeout(scan, 400);
   }
@@ -599,7 +699,7 @@
     enabled = true;
     observer = new MutationObserver(onMutations);
     observer.observe(document.documentElement, {childList: true, subtree: true});
-    for (const type of ['play', 'loadedmetadata', 'loadstart']) document.addEventListener(type, scheduleScan, true);
+    for (const type of ['play', 'loadedmetadata', 'loadstart']) document.addEventListener(type, onPlay, true);
     addEventListener('scroll', scheduleLayout, {capture: true, passive: true});
     addEventListener('resize', scheduleLayout, {passive: true});
     addEventListener('pointermove', onPointer, {capture: true, passive: true});
@@ -616,7 +716,7 @@
     panel?.close();
     observer?.disconnect();
     observer = null;
-    for (const type of ['play', 'loadedmetadata', 'loadstart']) document.removeEventListener(type, scheduleScan, true);
+    for (const type of ['play', 'loadedmetadata', 'loadstart']) document.removeEventListener(type, onPlay, true);
     removeEventListener('scroll', scheduleLayout, {capture: true});
     removeEventListener('resize', scheduleLayout);
     removeEventListener('pointermove', onPointer, {capture: true});
@@ -643,7 +743,7 @@
     const height = node.offsetHeight || 200;
     let left = Math.min(anchor.right - width, innerWidth - width - 8);
     left = Math.max(8, left);
-    let top = anchor.bottom + 8;
+    let top = anchor.bottom + (pill.dataset.side === 'top' ? 10 : 8);
     if (top + height > innerHeight - 8) top = Math.max(8, anchor.top - height - 8);
     if (top + height > innerHeight - 8) top = Math.max(8, innerHeight - height - 8);
     node.style.left = `${Math.round(left)}px`;
@@ -905,7 +1005,7 @@
 
     // Candidate sources: DOM + performance entries + network (background).
     const found = discover(media);
-    send({type: 'mt:sources', dom: found.dom, perf: found.perf})
+    send({type: 'mt:sources', dom: found.dom, perf: found.perf, page: memory.get(media)?.link || ''})
       .then((reply) => {
         sourcesReady = true;
         candidates = Array.isArray(reply.candidates) ? reply.candidates : [];

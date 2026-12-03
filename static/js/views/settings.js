@@ -1,7 +1,7 @@
 // Ayarlar view: download, capture, transcription defaults, appearance and the extension card.
 // Every control saves itself through the debounced PUT /api/settings queue.
 
-import { post } from '../api.js';
+import { get, post } from '../api.js';
 import { byId, copyText, fillSelect, h, setHidden, setIcon, setText } from '../dom.js';
 import { openSchedulerDialog } from '../components/scheduler-dialog.js';
 import { pickFolder } from '../components/folder-picker.js';
@@ -29,7 +29,15 @@ function save(patch) {
   setText(el('settings-save-state'), 'Kaydediliyor…');
 }
 
-const FINE_SWITCHES = [['set-skip-have', 'skip_downloaded'], ['set-list-folder', 'list_subfolder'],
+async function renderPace() {
+  try {
+    const { pace } = await get('/api/youtube');
+    setText(el('set-yt-pace-note'), `Şu an saatte en fazla ${pace.per_hour} video (YouTube sınırı ${pace.session ? 'oturumla' : 'oturumsuz'} yaklaşık ${pace.known_limit}). `
+      + `Son bir saatte ${pace.used} video okundu.${pace.learned_limit ? ` Bu bağlantıda doğrulama ${pace.learned_limit} videodan sonra çıkmıştı; tempo ona göre düşürüldü.` : ''}`);
+  } catch { /* older server */ }
+}
+
+const FINE_SWITCHES = [['set-yt-pace', 'youtube_auto_pace'], ['set-skip-have', 'skip_downloaded'], ['set-list-folder', 'list_subfolder'],
   ['set-list-number', 'list_numbered'], ['set-embed-meta', 'embed_metadata'], ['set-embed-cover', 'embed_cover']];
 
 function renderModelNote() {
@@ -61,6 +69,7 @@ function syncFromSettings() {
   el('set-save-audio').checked = Boolean(d.save_audio_too);
   el('set-whisper').checked = d.whisper_fallback !== false;
   setValue('set-yt-browser', d.youtube_browser);
+  renderPace();
   setValue('set-yt-delay', d.youtube_delay);
   setText(el('set-yt-delay-out'), `${d.youtube_delay} sn`);
   setValue('set-name-style', d.filename_style);

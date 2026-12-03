@@ -10,9 +10,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 const SOURCE_FILES = readdirSync(ROOT).filter((name) => /\.(js|html|css|json|md)$/.test(name));
 
-test('manifest: MV3, version 3.5.0, contract permissions', () => {
+test('manifest: MV3, version 3.6.0, contract permissions', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '3.5.0');
+  assert.equal(manifest.version, '3.6.0');
   assert.equal(manifest.name, 'MultiTool');
   assert.deepEqual(
     [...manifest.permissions].sort(),

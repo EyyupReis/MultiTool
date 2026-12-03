@@ -134,6 +134,10 @@ export function initBulkStrip(hooks) {
     await post('/api/youtube/retry');
     toast('Yeniden deneniyor: önce tek video, sonra hepsi.', { type: 'success' });
   }));
+  el('bot-verify').addEventListener('click', () => act(el('bot-verify'), async () => {
+    const result = await post('/api/youtube/verify');
+    toast(result.opened ? 'YouTube tarayıcında açıldı. Doğrulama çıkarsa tamamla, sonra “Şimdi dene”ye bas.' : 'Tarayıcı açılamadı.');
+  }));
   el('dl-retry-all').addEventListener('click', () => act(el('dl-retry-all'), async () => {
     const result = await post('/api/downloads/retry-failed');
     toast(`${result.changed} indirme yeniden sıraya alındı.`, { type: 'success' });

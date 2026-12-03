@@ -738,3 +738,36 @@ code.extra-value { font: 500 11.5px/1.45 var(--mono); color: var(--text); }
 .gr-bot span { flex: 1; }
 .gr-bot .btn { flex: none; }
 #gr-actions[data-stage] .gr-buttons { display: none; }
+
+/* v3.6: "download this list?" */
+.cf-body { display: flex; flex-direction: column; gap: 11px; }
+.cf-tiles { display: grid; grid-template-columns: 1fr 1.7fr 1.3fr 1.2fr; gap: 8px; }
+.cf-tile { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.cf-tile span { display: block; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.cf-tile strong { display: block; margin-top: 2px; font-size: 15px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.cf-rate { margin: -4px 0 0; color: var(--muted); font-size: 12px; }
+.cf-rate:empty, .cf-note:empty { display: none; }
+.cf-outputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+.cf-outputs button { border: 0; border-radius: 9px; padding: 8px 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.cf-outputs button.active { background: var(--grad); color: #fff; }
+.cf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cf-field span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.cf-field select { width: 100%; }
+.cf-folder { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.cf-folder .i { color: var(--muted); }
+.cf-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-note { color: var(--muted); font-size: 12px; }
+.cf-note[data-disk="tight"] { color: var(--warning); }
+.cf-note[data-disk="full"] { color: var(--danger); font-weight: 600; }
+
+/* v3.6 look (same tokens as app.css) */
+:root { --bg: #0c0e14; --surface: #151923; --surface-2: #1b202c; --surface-3: #242a38; --border: #252b3a; --border-strong: #374054; --radius: 11px; --radius-lg: 14px; }
+:root[data-theme="light"] { --bg: #f4f5fb; --surface: #ffffff; --surface-2: #f3f4fa; --surface-3: #e7e9f3; --border: #dee1ec; --border-strong: #c8cddd; }
+body { background: radial-gradient(520px 260px at 90% -120px, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+  radial-gradient(420px 240px at 0 -120px, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 70%), var(--bg); }
+.btn-primary { background: linear-gradient(135deg, #7465ff, #5b8cf5); }
+.btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #8577ff, #6c9af8); }
+.cf-field select { height: 36px; padding: 0 30px 0 11px; border: 1px solid var(--border); border-radius: 11px; color: var(--text); appearance: none;
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa3b2' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; }
+.cf-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cf-field select option { background: var(--surface-2); }

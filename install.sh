@@ -51,7 +51,7 @@ entry = '\n'.join([
     'Categories=Network;FileTransfer;',
     'Keywords=indirme;download;idm;transkript;transcription;whisper;ders;ses;video;',
     'StartupNotify=true',
-    'StartupWMClass=MultiTool',
+    'StartupWMClass=multitool',
     'Actions=Update;Reinstall;',
     '',
     '[Desktop Action Update]',

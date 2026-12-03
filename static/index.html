@@ -192,6 +192,7 @@
           <span id="bot-info"></span>
         </div>
         <label class="bot-session"><span>YouTube oturumu</span><select id="bot-browser" class="select-sm"></select></label>
+        <button class="btn btn-secondary btn-sm" type="button" id="bot-verify" title="YouTube kendi tarayıcında açılır; doğrulama çıkarsa orada sen çözersin"><span>YouTube’da doğrula</span></button>
         <button class="btn btn-primary btn-sm" type="button" id="bot-retry"><span>Şimdi dene</span></button>
       </div>
 
@@ -219,6 +220,13 @@
             <input id="downloads-search" type="search" placeholder="Ara…">
           </label>
         </div>
+      </div>
+
+      <div class="dl-selection" id="dl-selection" role="toolbar" aria-label="Seçilen indirmeler" hidden>
+        <strong id="dl-selection-count">0 seçili</strong>
+        <button class="btn btn-ghost btn-sm" type="button" id="dl-selection-all">Tümünü seç</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="dl-selection-none">Seçimi kaldır</button>
+        <div class="dl-section-actions" id="dl-selection-actions"></div>
       </div>
 
       <div class="dl-list-wrap">
@@ -602,7 +610,11 @@
             <select id="set-yt-browser"></select>
           </div>
           <div class="setting">
-            <div class="setting-text"><label for="set-yt-delay">Videolar arası bekleme</label><p>Uzun listelerde YouTube’un “bot değilim” demesini azaltır. 0 = bekleme yok; doğrulama çıkıyorsa 10–20 sn dene.</p></div>
+            <div class="setting-text"><label for="set-yt-pace">Otomatik tempo</label><p>Uzun listelerde YouTube’un saatlik sınırının altında kalır; doğrulama çıkarsa kaç videodan sonra çıktığını öğrenip yavaşlar.</p><p id="set-yt-pace-note"></p></div>
+            <label class="switch"><input type="checkbox" id="set-yt-pace" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text"><label for="set-yt-delay">Ek bekleme</label><p>Otomatik tempoya ek olarak iki YouTube videosu arasında beklenecek en az süre. 0 = ek bekleme yok.</p></div>
             <div class="range"><input type="range" id="set-yt-delay" min="0" max="60" step="1"><output id="set-yt-delay-out" for="set-yt-delay">0 sn</output></div>
           </div>
           <div class="setting">

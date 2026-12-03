@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## MultiTool 3.6.0 — 3 Aralık 2026
+
+- **YouTube temposu:** belgelenen sınırın (oturumsuz ~300, hesapla ~2000 video/saat) altında kalır. İlk birkaç video beklemez; uzun
+  listelerde videolar arası 5–10 sn. Doğrulama çıkarsa kaç videodan sonra çıktığını öğrenir, yavaşlar, temiz her saatte biraz açılır.
+  Sarı uyarıda "YouTube’da doğrula": YouTube kendi tarayıcında açılır, soruyu sen yanıtlarsın. Doğrulamayı aşan bir bot yoktur.
+- **Liste onay penceresi:** "tümünü indir" deyince kaç tane, veri tüketimi, inme süresi, saatte kaç GB, izleme süresi, kalite, kaç tane,
+  klasör ve boş disk gösterilir; "İndir" demeden hiçbir şey inmez.
+- **İndirmeler:** bölümler (İndiriliyor, Sırada, Duraklatıldı, Hata, İndirilenler, İptal). Duraklatılan sıranın altına, indirilenlerin
+  üstüne iner. Satır seçme (Shift / Ctrl), toplu duraklat / sürdür / iptal / yeniden dene / sil (istenirse dosyalarıyla).
+- **Kendi penceresi:** tarayıcı çerçevesi yerine MultiTool'un başlık çubuğu ve simgesi (PySide6 varsa); sarı "W" simgesi gitti
+  (klasör penceresinde de). Yeni görünüm.
+- **Uzantı:** MT düğmesi video çerçevesinin dışında, üst kenarında bir sekme; önizleme, mini oynatıcı, Shorts, sayfa ve tam ekran için
+  ayrı ayrı sürüklenir (sağ tık: varsayılan). Kanal düğmesi arama kutusunun solunda; liste düğmeleri de taşınır. Menü açılınca altta
+  kalır. Önizlemeden indirirken o videonun adresi kullanılır.
+
 ## MultiTool 3.5.0 — 2 Aralık 2026
 
 - **Kaç tane, kaç GB:** kanal / Shorts / oynatma listesi indirilmeden önce sayı, toplam süre, kaliteye göre yaklaşık boyut,

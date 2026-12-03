@@ -5,8 +5,8 @@ import { get, post, put } from '../api.js';
 import { byId, setHidden } from '../dom.js';
 
 const THEME_KEY = 'multitool-theme';
-const META_COLORS = { dark: '#0f1115', light: '#f5f6fa' };
-const SCREENS = ['screen-loading', 'screen-message', 'screen-progress', 'screen-done', 'screen-add', 'screen-folder', 'screen-list', 'screen-group'];
+const META_COLORS = { dark: '#0c0e14', light: '#f4f5fb' };
+const SCREENS = ['screen-loading', 'screen-message', 'screen-progress', 'screen-done', 'screen-add', 'screen-folder', 'screen-list', 'screen-group', 'screen-confirm'];
 
 export function showScreen(id) {
   for (const screen of SCREENS) setHidden(byId(screen), screen !== id);

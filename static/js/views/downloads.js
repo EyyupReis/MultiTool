@@ -1,7 +1,7 @@
 // İndirmeler view: add bar, filters, keyed-diff list with segmented bars, footer, polling.
 // Row actions live in downloads-actions.js; toolbar / drag & drop / paste / stats in downloads-tools.js.
 
-import { get } from '../api.js';
+import { get, post } from '../api.js';
 import { byId, h, icon, setHidden, setIcon, setText } from '../dom.js';
 import { initBulkStrip } from '../components/bulk-strip.js';
 import { openChecksumDialog, syncChecksum } from '../components/checksum-dialog.js';
@@ -10,11 +10,12 @@ import { openListDialog } from '../components/list-dialog.js';
 import { extraLabels, groupText, listKind } from '../logic/media.js';
 import { menuButton } from '../components/menu.js';
 import { createSegbar } from '../components/segbar.js';
+import { confirmDialog } from '../components/dialogs.js';
 import { toast, toastError } from '../components/toast.js';
 import { formatBytes, formatEta, formatPercent, formatSpeed } from '../format.js';
 import {
   CATEGORIES, FAILED_STATUSES, SOURCE_LABELS, STATUS_FILTERS, UNFINISHED_STATUSES,
-  categoryOf, countByCategory, displayName, filterDownloads, fragmentText, normalizeUrl, pollInterval,
+  actionable, arrange, categoryOf, countByCategory, displayName, filterDownloads, fragmentText, normalizeUrl, pollInterval,
   progressPercent, queueBadge, recordBadges, rowSignature, statusLabel, summarize,
 } from '../logic/downloads.js';
 import { markOffline, setBadge } from '../sidebar.js';
@@ -31,6 +32,9 @@ let inFlight = false;
 let loaded = false;
 let failedOnce = false;
 let selectedId = null;
+const chosen = new Set();        // ticked rows
+let lastTicked = null;
+const heads = new Map();         // section id → {el, count, all}
 
 const STATUS_TONES = {
   queued: 'muted', probing: 'accent', downloading: 'accent', paused: 'warning', merging: 'accent',
@@ -111,6 +115,8 @@ function shortPath(path) {
 
 function createRow(record) {
   const row = { record, signature: '' };
+  row.check = h('input', { type: 'checkbox', class: 'dl-check', 'aria-label': 'Seç' });
+  row.check.addEventListener('click', event => tick(row.record.id, row.check.checked, event.shiftKey));
   row.icon = h('span', { class: 'file-icon' }, icon('other'));
   row.name = h('span', { class: 'dl-name' });
   row.tag = h('span', { class: 'tag', hidden: true });
@@ -133,7 +139,7 @@ function createRow(record) {
   row.secondary = actionButton();
   row.more = menuButton('Diğer işlemler', () => menuEntries(row.record));
   row.el = h('div', { class: 'dl-row', role: 'listitem', dataset: { id: record.id } },
-    row.icon,
+    row.check, row.icon,
     h('div', { class: 'dl-main' },
       h('div', { class: 'dl-title' }, row.name, row.tag, row.group, row.queue, row.badges, row.extras),
       row.bar.el,
@@ -143,6 +149,8 @@ function createRow(record) {
     h('div', { class: 'dl-actions' }, row.primary, row.secondary, row.more));
   row.el.addEventListener('click', event => {
     if (event.target.closest('button, a, input')) return;
+    if (event.ctrlKey || event.metaKey) tick(row.record.id, !chosen.has(row.record.id));
+    else if (event.shiftKey) tick(row.record.id, true, true);
     select(row.record.id);
   });
   row.el.addEventListener('dblclick', event => {
@@ -186,17 +194,18 @@ function updateRow(row, record) {
   }
   setText(row.name, name);
   row.name.title = record.saved_path || record.url || name;
-  const tag = [SOURCE_LABELS[record.source], record.kind === 'media' ? 'Medya' : ''].filter(Boolean).join(' · ');
+  const group = groupText(record);
+  // The list already says where it came from; the name needs the room.
+  const tag = group ? '' : [SOURCE_LABELS[record.source], record.kind === 'media' ? 'Medya' : ''].filter(Boolean).join(' · ');
   setText(row.tag, tag);
   setHidden(row.tag, !row.tag.textContent);
-  const group = groupText(record);
-  setText(row.group, group ? `Liste: ${group}` : '');
+  setText(row.group, group);
   row.group.title = group;
   setHidden(row.group, !group);
   const extras = status === 'completed' ? extraLabels(record) : [];
   row.extras.replaceChildren(...extras.map(item => h('span', { class: 'dl-extra', text: item.label, title: item.path || item.name })));
   setHidden(row.extras, !extras.length);
-  setText(row.queue, queueBadge(record));
+  setText(row.queue, group ? '' : queueBadge(record));
   setHidden(row.queue, !row.queue.textContent);
   renderBadges(row, record);
   row.bar.update(record);
@@ -248,6 +257,128 @@ function updateRow(row, record) {
   row.pill.dataset.tone = record.in_queue && status === 'paused' ? 'accent' : (STATUS_TONES[status] || 'muted');
   setAction(row.primary, primaryAction(record), record);
   setAction(row.secondary, secondaryAction(record), record);
+}
+
+// ───────────────────────── selection and section buttons ─────────────────────────
+
+const BULK = {
+  pause: ['Duraklat', 'pause'], resume: ['Devam et', 'play'], cancel: ['İptal', 'x'], retry: ['Yeniden dene', 'retry'],
+  remove: ['Sil', 'trash'],
+};
+const DONE = { pause: 'duraklatıldı', resume: 'sürdürülüyor', cancel: 'iptal edildi', retry: 'yeniden sıraya alındı', remove: 'silindi' };
+
+function shownOrder() {
+  return arrange(filterDownloads(state.downloads, filters)).flatMap(part => part.records.map(record => record.id));
+}
+
+function tick(id, on, range = false) {
+  const order = shownOrder();
+  const from = range && lastTicked ? order.indexOf(lastTicked) : -1;
+  const to = order.indexOf(id);
+  const ids = from >= 0 && to >= 0 ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : [id];
+  for (const each of ids) {
+    if (on) chosen.add(each);
+    else chosen.delete(each);
+  }
+  lastTicked = id;
+  render();
+}
+
+const recordsOf = ids => state.downloads.filter(record => ids.has(record.id));
+
+async function bulk(action, records) {
+  const ids = actionable(records, action);
+  if (!ids.length) {
+    toast('Seçilenlerde bu işlem yapılamıyor.');
+    return;
+  }
+  let deleteFiles = false;
+  if (action === 'remove' || (action === 'cancel' && ids.length > 1)) {
+    const files = records.filter(record => record.saved_path).length;
+    const { ok, checked } = await confirmDialog({
+      title: action === 'remove' ? `${ids.length} kayıt silinsin mi?` : `${ids.length} indirme iptal edilsin mi?`,
+      message: action === 'remove' ? 'Listeden kaldırılır; bitmemiş indirmeler durur.' : 'Yarım kalan parçalar silinir. İnen dosyalar kalır.',
+      checkbox: action === 'remove' && files ? `İnen dosyaları da diskten sil (${files})` : '',
+      confirmLabel: action === 'remove' ? 'Sil' : 'İptal et', danger: true,
+    });
+    if (!ok) return;
+    deleteFiles = checked;
+  }
+  try {
+    const result = await post('/api/downloads/bulk-action', { ids, action, delete_file: deleteFiles });
+    if (action === 'remove') {
+      const gone = new Set(ids);
+      state.downloads = state.downloads.filter(record => !gone.has(record.id));
+      chosen.clear();
+      render();
+    }
+    toast(`${result.changed} indirme ${DONE[action]}.${result.files_deleted ? ` ${result.files_deleted} dosya silindi.` : ''}${result.failed ? ` ${result.failed} tanesinde olmadı.` : ''}`,
+      { type: 'success' });
+  } catch (error) {
+    toastError(error);
+  }
+  refreshSoon();
+}
+
+function bulkButton(action, records, label = BULK[action][0]) {
+  const node = h('button', { type: 'button', class: `btn btn-ghost btn-sm${action === 'remove' ? ' danger' : ''}`, dataset: { action } },
+    icon(BULK[action][1]), h('span', { text: label }));
+  node.addEventListener('click', () => bulk(action, records()));
+  return node;
+}
+
+function sectionHead(part) {
+  let head = heads.get(part.id);
+  if (!head) {
+    const own = () => arrange(filterDownloads(state.downloads, filters)).find(item => item.id === part.id)?.records || [];
+    const all = h('input', { type: 'checkbox', class: 'dl-check', 'aria-label': `${part.label}: hepsini seç` });
+    all.addEventListener('click', () => {
+      for (const record of own()) {
+        if (all.checked) chosen.add(record.id);
+        else chosen.delete(record.id);
+      }
+      render();
+    });
+    const count = h('span', { class: 'count-pill' });
+    const many = { pause: 'Hepsini duraklat', resume: 'Hepsini sürdür', cancel: 'Hepsini iptal et', retry: 'Hepsini yeniden dene', remove: 'Hepsini sil' };
+    head = { all, count, el: h('div', { class: 'dl-section', role: 'presentation', dataset: { section: part.id } },
+      all, h('h2', { text: part.label }), count, h('div', { class: 'dl-section-actions' }, ...part.actions.map(action => bulkButton(action, own, many[action])))) };
+    heads.set(part.id, head);
+  }
+  setText(head.count, String(part.records.length));
+  const ticked = part.records.filter(record => chosen.has(record.id)).length;
+  head.all.checked = ticked === part.records.length;
+  head.all.indeterminate = ticked > 0 && ticked < part.records.length;
+  return head.el;
+}
+
+function renderSelection() {
+  const bar = byId('dl-selection');
+  const records = recordsOf(chosen);
+  if (records.length !== chosen.size) {
+    const alive = new Set(records.map(record => record.id));
+    for (const id of chosen) if (!alive.has(id)) chosen.delete(id);
+  }
+  setHidden(bar, !chosen.size);
+  byId('dl-list').classList.toggle('choosing', chosen.size > 0);
+  if (!chosen.size) return;
+  setText(byId('dl-selection-count'), `${chosen.size} seçili`);
+  for (const button of byId('dl-selection-actions').children) {
+    setHidden(button, !actionable(records, button.dataset.action).length);
+  }
+}
+
+function initSelection() {
+  byId('dl-selection-actions').replaceChildren(...['pause', 'resume', 'retry', 'cancel', 'remove'].map(action =>
+    bulkButton(action, () => recordsOf(chosen))));
+  byId('dl-selection-all').addEventListener('click', () => {
+    for (const id of shownOrder()) chosen.add(id);
+    render();
+  });
+  byId('dl-selection-none').addEventListener('click', () => {
+    chosen.clear();
+    render();
+  });
 }
 
 // ───────────────────────── rendering ─────────────────────────
@@ -316,18 +447,30 @@ export function render() {
     }
   }
   let previous = null;
-  for (const record of visible) {
-    let row = rows.get(record.id);
-    if (!row) {
-      row = createRow(record);
-      row.el.classList.toggle('selected', record.id === selectedId);
-      rows.set(record.id, row);
-    }
-    updateRow(row, record);
+  const put = node => {
     const expected = previous ? previous.nextSibling : list.firstChild;
-    if (row.el !== expected) list.insertBefore(row.el, expected);
-    previous = row.el;
+    if (node !== expected) list.insertBefore(node, expected);
+    previous = node;
+  };
+  const parts = arrange(visible);
+  const shown = new Set(parts.map(part => part.id));
+  for (const [id, head] of heads) if (!shown.has(id)) head.el.remove();
+  for (const part of parts) {
+    put(sectionHead(part));
+    for (const record of part.records) {
+      let row = rows.get(record.id);
+      if (!row) {
+        row = createRow(record);
+        row.el.classList.toggle('selected', record.id === selectedId);
+        rows.set(record.id, row);
+      }
+      updateRow(row, record);
+      row.check.checked = chosen.has(record.id);
+      row.el.classList.toggle('ticked', chosen.has(record.id));
+      put(row.el);
+    }
   }
+  renderSelection();
 
   const empty = loaded && visible.length === 0;
   setHidden(byId('dl-empty'), !empty);
@@ -451,13 +594,15 @@ export function initDownloadsView() {
   };
   byId('add-url').addEventListener('input', prefetch);
   byId('add-url').addEventListener('paste', prefetch);
+  initSelection();
   initBulkStrip({ refreshSoon });
   initDownloadsTools({
     addFlow,
     refreshSoon,
     removeSelected: () => {
       const record = state.downloads.find(item => item.id === selectedId);
-      if (record && rows.has(record.id)) removeRecord(record);
+      if (chosen.size) bulk('remove', recordsOf(chosen));
+      else if (record && rows.has(record.id)) removeRecord(record);
     },
   });
   render();

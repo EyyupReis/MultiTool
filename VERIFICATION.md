@@ -86,3 +86,8 @@
   sahte YouTube sayfasıyla görüntülendi; yatay taşma yok (1180 / 820 px).
 - Denenmedi: gerçek YouTube'dan toplu indirme (bu çıkış IP'sinde bot doğrulaması sürüyor), tarayıcı oturumuyla okuma (kullanıcının
   çerezlerine dokunulmadı), gerçek SponsorBlock verisi, Windows. Boyutlar tahmindir; Shorts süresi listede yok, 40 sn sayılır.
+
+### 3.6.0
+- Python 267, arayüz 31, uzantı 103 test geçti. Onay penceresi, bölümler, seçim ve uzantı düğmeleri (önizleme, mini oynatıcı, sürükleme,
+  menü altında kalma, kanal düğmesi) Brave motorunda sahte sayfalarla görüntülendi. Kendi penceresi gerçek KWin'de: app_id `multitool`.
+- Denenmedi: gerçek YouTube sayfa yerleşimi, gerçek uzun indirme sırasında tempo, Windows (orada tarayıcı penceresi kullanılır).

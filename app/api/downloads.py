@@ -388,6 +388,24 @@ async def stop_queue(request: Request):
     return manager(request).stop_queue()
 
 
+class BulkAction(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=20000)
+    action: Literal['pause', 'resume', 'cancel', 'retry', 'remove']
+    delete_file: bool = False
+
+
+@router.post('/api/downloads/bulk-action')
+async def bulk_action(body: BulkAction, request: Request):
+    """One action for the selected downloads."""
+    return await run_in_threadpool(manager(request).bulk_action, body.ids, body.action, body.delete_file)
+
+
+@router.post('/api/youtube/verify')
+async def youtube_verify():
+    """Open YouTube in the user's own browser, so that they can answer its question themselves."""
+    return {'opened': await run_in_threadpool(desktop.open_in_browser, 'https://www.youtube.com/')}
+
+
 @router.post('/api/downloads/retry-failed')
 async def retry_failed(request: Request):
     return await run_in_threadpool(call, manager(request).retry_failed)
@@ -538,7 +556,9 @@ async def list_media(body: ListRequest, request: Request):
     try:
         data = await asyncio.wait_for(run_in_threadpool(ytinfo.list_entries, url, tab=body.tab, limit=body.limit,
                                                         refresh=body.refresh), LIST_TIMEOUT)
-        return {**data, 'rates': estimate.rates(), 'free_bytes': free_bytes(manager(request).download_folder())}
+        return {**data, 'rates': estimate.rates(), 'free_bytes': free_bytes(manager(request).download_folder()),
+                'speed_bps': manager(request).typical_speed(),
+                'pace_seconds': int(manager(request).pace.seconds_for(len(data['entries'])))}
     except asyncio.TimeoutError:
         raise HTTPException(504, 'Liste zamanında okunamadı; daha küçük bir sınırla yeniden dene.') from None
     except ValueError as exc:

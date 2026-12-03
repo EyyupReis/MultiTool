@@ -38,20 +38,39 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse(launcher.own_process(999999999))
 
     def test_browser_launch_is_argument_list(self):
-        with patch.object(launcher.shutil, "which", side_effect=lambda value: "/usr/bin/brave-origin" if value == "brave-origin" else None), patch.object(launcher.subprocess, "Popen") as spawn:
+        with patch.object(launcher.shutil, "which", side_effect=lambda value: "/usr/bin/brave-origin" if value == "brave-origin" else None), patch.object(launcher, "own_window_python", return_value=None), patch.object(launcher.subprocess, "Popen") as spawn:
             launcher.open_window()
             args = spawn.call_args.args[0]
             self.assertEqual(args[0], "/usr/bin/brave-origin")
             self.assertIn("--app=http://127.0.0.1:8765/", args)
             self.assertTrue(any(value.startswith("--user-data-dir=") for value in args))
             self.assertNotIn("shell", spawn.call_args.kwargs)
+            self.assertIn("--class=multitool", args, "name of the desktop file, for the icon on Wayland")
+
+    def test_own_window_is_preferred_and_falls_back(self):
+        with patch.object(launcher, "own_window_python", return_value="/usr/bin/python3"), \
+                patch.object(launcher.subprocess, "Popen") as spawn, \
+                patch.object(launcher, "find_app_browser", return_value="/usr/bin/brave"):
+            spawn.return_value.wait.side_effect = launcher.subprocess.TimeoutExpired("x", 1)
+            launcher.open_window()
+            self.assertEqual(spawn.call_count, 1)
+            args = spawn.call_args.args[0]
+            self.assertEqual(args[:2], ["/usr/bin/python3", "-I"])
+            self.assertEqual(Path(args[2]), launcher.ROOT / "app" / "window.py")
+            self.assertEqual(args[3], "http://127.0.0.1:8765/")
+            spawn.return_value.wait.side_effect = None
+            spawn.return_value.wait.return_value = 1            # Qt could not start
+            launcher.open_window()
+            self.assertEqual(spawn.call_args.args[0][0], "/usr/bin/brave")
+        with patch.dict(launcher.os.environ, {"MULTITOOL_BROWSER_WINDOW": "1"}):
+            self.assertIsNone(launcher.own_window_python())
 
     def test_window_url_carries_job_and_view(self):
         self.assertEqual(launcher.app_url(), "http://127.0.0.1:8765/")
         self.assertEqual(launcher.app_url(view="downloads"), "http://127.0.0.1:8765/?view=downloads")
         self.assertEqual(launcher.app_url("abc-1", "settings"), "http://127.0.0.1:8765/?job=abc-1&view=settings")
         self.assertEqual(launcher.app_url(view="evil"), "http://127.0.0.1:8765/")
-        with patch.object(launcher.shutil, "which", side_effect=lambda value: "/usr/bin/brave" if value == "brave" else None), patch.object(launcher.subprocess, "Popen") as spawn:
+        with patch.object(launcher.shutil, "which", side_effect=lambda value: "/usr/bin/brave" if value == "brave" else None), patch.object(launcher, "own_window_python", return_value=None), patch.object(launcher.subprocess, "Popen") as spawn:
             launcher.open_window(job_id="j1", view="transcripts")
             self.assertIn("--app=http://127.0.0.1:8765/?job=j1&view=transcripts", spawn.call_args.args[0])
 
