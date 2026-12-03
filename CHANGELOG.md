@@ -1,5 +1,13 @@
 # Değişiklikler
 
+## MultiTool 3.6.1 — 3 Aralık 2026
+
+- **İzleme sayfası:** uzun "MT | Videoyu indir" düğmesi arama kutusunun solunda sürekli durur. Liste ayrıdır: kendi düğmesi liste
+  panelindedir, panelin başlığını örtmez.
+- **Mix listeleri:** "Mix'in tümünü indir" (ilk 200 video; Mix sonsuz olduğu için sınır vardır).
+- **Her video kapağı:** üstüne gelince kendi uzun düğmesi (önizleme oynamasa da, küçük kapaklarda kısa hâli). Basınca indirme ekranı
+  beklemeden hazırdır: ayarlardaki kalite seçilidir, kaliteler arkadan gelir.
+
 ## MultiTool 3.6.0 — 3 Aralık 2026
 
 - **YouTube temposu:** belgelenen sınırın (oturumsuz ~300, hesapla ~2000 video/saat) altında kalır. İlk birkaç video beklemez; uzun

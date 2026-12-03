@@ -128,6 +128,15 @@ class UrlTests(unittest.TestCase):
         self.assertEqual(ytinfo.playlist_of('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc123'),
                          'https://www.youtube.com/playlist?list=PLabc123')
         self.assertIsNone(ytinfo.playlist_of('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ'))
+        self.assertEqual(ytinfo.mix_of('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDEMab-_1&start_radio=1&t=3'),
+                         'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDEMab-_1')
+        for url in ('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc123', 'https://www.youtube.com/watch?v=x&list=RDabc',
+                    'https://www.youtube.com/playlist?list=RDabc', 'https://example.com/watch?v=dQw4w9WgXcQ&list=RDabc'):
+            self.assertIsNone(ytinfo.mix_of(url), url)
+        with patch.object(ytinfo, '_list_info', return_value={'_type': 'playlist', 'title': 'Mix', 'entries': []}) as read:
+            ytinfo.list_entries('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ&t=1', refresh=True)
+        self.assertEqual(read.call_args.args[1], 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ')
+        self.assertEqual(read.call_args.args[4], ytinfo.MIX_LIMIT)
         self.assertEqual(ytinfo.channel_tab_url('https://youtube.com/@kanal/featured', 'shorts'),
                          'https://www.youtube.com/@kanal/shorts')
         self.assertTrue(ytinfo.known_media_site('https://www.youtube.com/watch?v=dQw4w9WgXcQ'))

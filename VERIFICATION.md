@@ -91,3 +91,7 @@
 - Python 267, arayüz 31, uzantı 103 test geçti. Onay penceresi, bölümler, seçim ve uzantı düğmeleri (önizleme, mini oynatıcı, sürükleme,
   menü altında kalma, kanal düğmesi) Brave motorunda sahte sayfalarla görüntülendi. Kendi penceresi gerçek KWin'de: app_id `multitool`.
 - Denenmedi: gerçek YouTube sayfa yerleşimi, gerçek uzun indirme sırasında tempo, Windows (orada tarayıcı penceresi kullanılır).
+
+### 3.6.1
+- Python 267, arayüz 31, uzantı 103 test geçti. Düğmeler gerçek youtube.com'da (oturumsuz, Brave motoru) denendi: izleme sayfası, Mix paneli, arama
+  sonuçları, küçük kapaklar, sürükleme. Bir Mix gerçekten okundu (169 video). İndirme başlatılmadı; oturum açık ana sayfa denenmedi.

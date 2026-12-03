@@ -28,6 +28,7 @@
     shorts: 'Shorts’ların tümünü indir',
     playlists: 'Listelerin tümünü indir',
     playlist: 'Listenin tümünü indir',
+    mix: 'Mix’in tümünü indir',
   };
   const QUALITIES = [
     [0, 'En iyi'], [4320, '4320p · 8K'], [2160, '2160p · 4K'], [1440, '1440p · 2K'], [1080, '1080p · Full HD'],
@@ -42,7 +43,8 @@
     playlist: 'ytd-playlist-header-renderer, yt-page-header-renderer',
     watch: 'ytd-playlist-panel-renderer',
   };
-  const COUNTS = [[0, 'Hepsi'], [10, 'En yeni 10'], [25, 'En yeni 25'], [50, 'En yeni 50'], [100, 'En yeni 100'], [500, 'En yeni 500']];
+  const COUNTS = [10, 25, 50, 100, 500];
+  const MIX_LIMIT = 200;        // a mix never ends (same as ytinfo.MIX_LIMIT)
   const BUSY = new Set(['folder', 'listing', 'queueing', 'confirm']);
   const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
   const MASTHEAD = 64;
@@ -129,8 +131,11 @@
   function pageOf(href) {
     const url = new URL(href);
     const list = url.searchParams.get('list') || '';
-    // Endless mixes (RD…) and private lists (Daha sonra izle, Beğenilenler) cannot be read.
-    const usable = /^[A-Za-z0-9_-]{2,64}$/.test(list) && !/^(RD|WL$|LL$)/.test(list);
+    // Private lists (Daha sonra izle, Beğenilenler) cannot be read; a mix (RD…) only from a video.
+    const valid = /^[A-Za-z0-9_-]{2,64}$/.test(list) && !/^(WL|LL)$/.test(list);
+    const mix = valid && list.startsWith('RD');
+    const usable = valid && !mix;
+    if (url.pathname === '/watch' && mix) return {kind: 'watch', tab: 'all', id: list, mix: true};
     if (url.pathname === '/playlist') return usable ? {kind: 'playlist', tab: 'all', id: list} : null;
     if (url.pathname === '/watch') return usable ? {kind: 'watch', tab: 'all', id: list} : null;
     const match = CHANNEL.exec(url.pathname);
@@ -223,9 +228,10 @@
     const width = pill.offsetWidth;
     const rect = anchor();
     if (page.kind === 'watch') {
-      if (!rect) return null;                  // no visible list on this watch page
+      if (!rect || rect.bottom < MASTHEAD + 40) return null;      // no list, or scrolled away
       const top = rect.top - 40;
-      return {left: Math.min(rect.right, innerWidth) - width - 12, top: top < MASTHEAD ? rect.top + 6 : top};
+      // No room above (the panel touches the header): across its top edge, its title stays readable.
+      return {left: Math.min(rect.right, innerWidth) - width - 12, top: top < MASTHEAD ? Math.max(48, rect.top - 18) : top};
     }
     if (rect && rect.bottom > MASTHEAD + 40 && rect.top < innerHeight - 40) {
       return {left: Math.min(rect.right, innerWidth) - width - 12, top: Math.max(MASTHEAD, rect.top + 12)};
@@ -357,7 +363,7 @@
     }
     if (running?.key === pageKey && running.job?.status === 'confirm') return 'Onayını bekliyor';
     if (running?.key === pageKey && running.job && BUSY.has(running.job.status)) return 'Hazırlanıyor…';
-    return PILL_LABELS[page.kind === 'channel' ? page.tab : 'playlist'];
+    return PILL_LABELS[page.kind === 'channel' ? page.tab : page.mix ? 'mix' : 'playlist'];
   }
 
   function renderPill() {
@@ -402,7 +408,10 @@
     const section = h('select', {'aria-label': 'Bölüm'}, ...SECTIONS.map(([value, text]) => h('option', {value, text})));
     section.value = opened.tab;
     const quality = h('select', {'aria-label': 'Video kalitesi'}, ...QUALITIES.map(([value, text]) => h('option', {value, text})));
-    const amount = h('select', {'aria-label': 'Kaç tane'}, ...COUNTS.map(([value, text]) => h('option', {value, text})));
+    const amount = h('select', {'aria-label': 'Kaç tane'}, 
+      h('option', {value: 0, text: opened.mix ? `İlk ${MIX_LIMIT}` : 'Hepsi'}),
+      ...COUNTS.filter((value) => !opened.mix || value < MIX_LIMIT)
+        .map((value) => h('option', {value, text: `${channel ? 'En yeni' : 'İlk'} ${value}`})));
     const sizes = {};
     const buttons = OUTPUTS.map(([value, text]) => {
       sizes[value] = h('small');
@@ -422,7 +431,7 @@
       h('div', {class: 'actions'}, toggle, cancel));
     progress.hidden = true;
     const node = h('div', {class: 'panel', role: 'dialog', 'aria-label': 'MultiTool'},
-      h('div', {class: 'head'}, h('span', {text: channel ? 'Kanaldaki tüm videolar' : 'Listedeki tüm videolar'}), close),
+      h('div', {class: 'head'}, h('span', {text: channel ? 'Kanaldaki tüm videolar' : opened.mix ? 'Mix’teki tüm videolar' : 'Listedeki tüm videolar'}), close),
       info, sectionField, h('div', {class: 'row'}, h('label', {}, 'Video kalitesi', quality), amountField),
       h('div', {class: 'outputs'}, ...buttons), status, progress);
     layer.append(node);

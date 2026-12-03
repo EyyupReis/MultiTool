@@ -62,10 +62,10 @@ class PreviewCollection(BaseModel):
 
 
 def list_url(url: str) -> str | None:
-    """The playlist / channel address behind a page (also ``watch?…&list=…``), else ``None``."""
+    """The playlist / channel address behind a page (also ``watch?…&list=…``, mixes too), else ``None``."""
     if ytinfo.list_kind(url):
         return url
-    return ytinfo.playlist_of(url)
+    return ytinfo.playlist_of(url) or ytinfo.mix_of(url)
 
 
 class CollectionJobs:

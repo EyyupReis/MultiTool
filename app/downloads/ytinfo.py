@@ -30,6 +30,7 @@ CACHE_TTL = 25 * 60          # signed googlevideo URLs live ~6 h; keep a safe ma
 LIST_TTL = 10 * 60
 MAX_CACHE = 64
 MAX_LIST = 10000
+MIX_LIMIT = 200              # a mix never ends: YouTube keeps adding videos to it
 YOUTUBE_HOSTS = ('youtube.com', 'youtu.be', 'youtube-nocookie.com', 'music.youtube.com')
 VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}\Z')
 CHANNEL_PATH = re.compile(r'^/(@[^/]+|channel/[^/]+|c/[^/]+|user/[^/]+)(/(videos|shorts|streams|live|featured|playlists|releases|podcasts))?/?$')
@@ -127,6 +128,17 @@ def playlist_of(url: str) -> str | None:
     if not re.fullmatch(r'[A-Za-z0-9_-]{2,64}', value) or value.startswith('RD'):  # RD… = endless mixes
         return None
     return f'https://www.youtube.com/playlist?list={value}'
+
+
+def mix_of(url: str) -> str | None:
+    """``watch?v=…&list=RD…`` (a mix YouTube made around a video), without other parameters."""
+    video = youtube_id(url)
+    if not video or urlsplit(url).path != '/watch':
+        return None
+    value = (parse_qs(urlsplit(url).query).get('list') or [''])[0]
+    if not re.fullmatch(r'RD[A-Za-z0-9_-]{2,62}', value):
+        return None
+    return f'https://www.youtube.com/watch?v={video}&list={value}'
 
 
 def channel_tab_url(url: str, tab: str = 'videos') -> str:
@@ -685,8 +697,8 @@ def list_entries(url: str, *, tab: str = 'videos', limit: int = MAX_LIST, refres
     from yt_dlp import YoutubeDL
 
     kind = list_kind(url) or 'playlist'
-    target = channel_tab_url(url, tab) if kind == 'channel' else (playlist_of(url) or url)
-    limit = max(1, min(MAX_LIST, int(limit)))
+    target = channel_tab_url(url, tab) if kind == 'channel' else (mix_of(url) or playlist_of(url) or url)
+    limit = max(1, min(MIX_LIMIT if mix_of(url) else MAX_LIST, int(limit)))
     key = f'{target}|{limit}'
     if not refresh:
         with _lock:

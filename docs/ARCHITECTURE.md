@@ -369,3 +369,8 @@ Tamamlanınca `notify_on_complete` → `notify-send` (Linux) bildirimi.
 - `POST /api/downloads/bulk-action {ids, action, delete_file}`. `pause` kaydı "sonra indir" kuyruğundan çıkarır.
 - `app/window.py`: sistem Python'undaki PySide6 ile tek süreçli pencere; yoksa `--class=multitool` tarayıcı penceresi
   (`MULTITOOL_BROWSER_WINDOW=1` zorlar). Masaüstü dosyası adı `multitool`.
+
+# v3.6.1 — sözleşme eki
+
+- `POST /api/collections[/preview]` Mix kabul eder (`watch?v=…&list=RD…`, `ytinfo.mix_of`, en çok `MIX_LIMIT` = 200).
+- content.js: yer türü `watch` (pencereye göre), kapak düğmesi `cover` (yer türü `preview`).

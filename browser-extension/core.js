@@ -61,8 +61,13 @@ export function youtubeList(value) {
   if (!/(^|\.)youtube\.com$/.test(url.hostname)) return null;
   const list = url.searchParams.get('list') || '';
   if (url.pathname === '/playlist' || url.pathname === '/watch') {
-    // RD… = endless mixes; WL / LL = private lists.
-    if (!/^[A-Za-z0-9_-]{2,64}$/.test(list) || /^(RD|WL$|LL$)/.test(list)) return null;
+    // WL / LL = private lists; RD… = a mix, which only exists around a video.
+    if (!/^[A-Za-z0-9_-]{2,64}$/.test(list) || /^(WL|LL)$/.test(list)) return null;
+    if (list.startsWith('RD')) {
+      const video = url.searchParams.get('v') || '';
+      return url.pathname === '/watch' && /^[A-Za-z0-9_-]{11}$/.test(video)
+        ? `https://www.youtube.com/watch?v=${video}&list=${list}` : null;
+    }
     return `https://www.youtube.com/playlist?list=${list}`;
   }
   const match = CHANNEL_PATH.exec(url.pathname);

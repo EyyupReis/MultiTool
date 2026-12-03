@@ -3,7 +3,9 @@
  *
  * Adds a small "MT ⤓" pill to <video>/<audio> elements (on hover and when a
  * video starts). It sits outside the picture, on the top edge of the player,
- * can be dragged anywhere and follows the player into fullscreen. "MT" opens the menu
+ * can be dragged anywhere and follows the player into fullscreen. On YouTube the pill is long
+ * ("MT | Videoyu indir"): on a watch page it stays left of the search box, and every video
+ * cover gets its own on hover. "MT" opens the menu
  * ("Yazıya dönüştür · <model>", "İndir"); the arrow opens the download view
  * directly (IDM's "download this video"): real qualities up to 8K from
  * POST /api/media/probe (labels computed by core.js in the service worker),
@@ -23,6 +25,8 @@
     ['webm', 'WebM'],
     ['auto', 'Otomatik'],
   ];
+  const HEIGHTS = [[0, 'En iyi'], [4320, '4320p · 8K'], [2160, '2160p · 4K'], [1440, '1440p · 2K'], [1080, '1080p · Full HD'],
+    [720, '720p · HD'], [480, '480p'], [360, '360p']];
   const MEDIA_PATH = /\.(m3u8|mpd|mp4|m4v|webm|mkv|mov|m4a|mp3|aac|wav|ogg|oga|opus|flac)$/i;
   const ICONS = {
     text: 'M4 6h16M4 10h16M4 14h10M4 18h7',
@@ -60,6 +64,9 @@
     .pill .main { padding: 0 10px 0 13px; }
     .pill .quick { width: 32px; border-left: 1px solid rgba(255,255,255,.25); }
     .pill .quick svg { width: 15px; height: 15px; }
+    .pill .quick span { display: none; }
+    .pill.long .quick { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 13px 0 9px; }
+    .pill.long .quick span { display: inline; font-weight: 700; font-size: 12px; letter-spacing: 0; white-space: nowrap; }
     .pill button:hover, .pill.open button[aria-expanded="true"] { background: rgba(255,255,255,.16); }
     .frame { position: fixed; pointer-events: none; border-radius: 12px; opacity: 0; transition: opacity .14s ease;
       box-shadow: 0 0 0 2px rgba(124,108,255,.95), 0 0 0 5px rgba(34,211,238,.25); }
@@ -307,6 +314,75 @@
   let justDragged = false;
   const memory = new WeakMap(); // media → {rect, box, shown, kind, link, playUntil}
 
+  /* ------------------------------ video covers ------------------------------ */
+  // YouTube: the cover under the pointer has a pill of its own, also without a hover preview.
+  const CARDS = 'ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer, '
+    + 'ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model';
+  const COVER_LINKS = 'a[href*="/watch?v="], a[href*="/shorts/"]';
+  const COVER_GRACE = 220;       // ms the pill waits for the pointer before it moves to the next cover
+  let cover = null;              // {node, until}
+
+  /** `https://www.youtube.com/watch?v=…` / `/shorts/…` of a link, without list and time. */
+  function cleanLink(value) {
+    const href = httpUrl(value);
+    if (!href) return '';
+    const url = new URL(href);
+    if (!/(^|\.)youtube\.com$/.test(url.hostname)) return '';
+    const id = url.pathname === '/watch' ? url.searchParams.get('v') : /^\/shorts\/([^/]+)/.exec(url.pathname)?.[1];
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) return '';
+    return `https://www.youtube.com${url.pathname === '/watch' ? `/watch?v=${id}` : `/shorts/${id}`}`;
+  }
+
+  function isCover(link) {
+    if (!link?.matches?.(COVER_LINKS) || !link.querySelector('img') || link.closest('.html5-video-player') || !cleanLink(link.href)) return false;
+    const {width, height} = link.getBoundingClientRect();
+    return width >= 90 && height >= 48 && width / height < 2.6;
+  }
+
+  function coverAt(x, y) {
+    if (!YOUTUBE || x < 0 || document.fullscreenElement) return null;
+    for (const node of document.elementsFromPoint(x, y)) {
+      if (node === host) continue;
+      // Header, menus, dialogs and the page player lie over the cards below them.
+      if (node.closest?.('ytd-masthead, ytd-popup-container, #movie_player, ytd-miniplayer')) return null;
+      const link = node.closest?.('a[href]');
+      if (isCover(link)) return link;
+      const card = node.closest?.(CARDS);
+      const found = card && [...card.querySelectorAll(COVER_LINKS)].find(isCover);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /** Follow the pointer from cover to cover; the one whose pill or menu is in use stays. */
+  function updateCover() {
+    if (!YOUTUBE) return;
+    const now = Date.now();
+    const known = cover && memory.get(cover.node);
+    const used = cover && (panel?.media === cover.node || (drag?.media === cover.node)
+      || (known?.shown && inside(known.box, pointer.x, pointer.y, 5)));
+    if (used) {
+      cover.until = now + COVER_GRACE;
+      return;
+    }
+    const node = coverAt(pointer.x, pointer.y);
+    if (cover && node === cover.node) {
+      cover.until = now + COVER_GRACE;
+    } else if (!cover || now >= cover.until) {
+      if (cover) detach(cover.node);
+      cover = node ? {node, until: now + COVER_GRACE} : null;
+      if (node) attach(node);
+    } else {
+      setTimeout(scheduleLayout, cover.until - now + 10);
+    }
+  }
+
+  function detach(media) {
+    if (panel?.media === media) panel.close();
+    pills.get(media)?.remove();
+    pills.delete(media);
+  }
+
   const limit = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
   function validPlaces(value) {
     const result = {};
@@ -337,16 +413,19 @@
 
   const PREVIEW = '#inline-preview-player, ytd-video-preview, #video-preview, ytd-moving-thumbnail-renderer';
   function kindOf(media) {
+    if (cover?.node === media) return 'preview';
     if (document.fullscreenElement?.contains(media)) return 'full';
     if (media.closest?.(PREVIEW)) return 'preview';
     if (media.closest?.('ytd-miniplayer, .ytp-player-minimized')) return 'mini';
     if (media.closest?.('ytd-reel-video-renderer, ytd-shorts, #shorts-player')) return 'shorts';
+    if (YOUTUBE && location.pathname === '/watch' && media.closest?.('#movie_player')) return 'watch';
     return 'player';
   }
 
   /** Address of the video inside this player when it is not the page's own (YouTube). */
   function videoLink(media, kind) {
-    if (!YOUTUBE || kind === 'player' || kind === 'full') return '';
+    if (cover?.node === media) return cleanLink(media.href);
+    if (!YOUTUBE || kind === 'player' || kind === 'watch' || kind === 'full') return '';
     const scope = kind === 'preview' ? media.closest('ytd-video-preview, #video-preview, ytd-moving-thumbnail-renderer') : media.closest('.html5-video-player, ytd-miniplayer');
     const links = [...(scope?.querySelectorAll('a#media-container-link[href], a.ytp-title-link[href], a[href*="/watch?v="], a[href^="/shorts/"]') || [])];
     if (kind === 'preview') {
@@ -369,6 +448,17 @@
     if (!YOUTUBE || document.fullscreenElement) return 0;
     const rect = document.querySelector('#masthead-container, ytd-masthead')?.getBoundingClientRect();
     return rect && rect.top <= 1 && rect.height < 120 ? Math.max(0, rect.bottom) : 0;
+  }
+
+  /** Watch page: between YouTube's logo and its search box. */
+  function headerPlace(width) {
+    const seen = (selector) => [...document.querySelectorAll(selector)].map((node) => node.getBoundingClientRect())
+      .find((rect) => rect.width > 20 && rect.height > 10 && rect.right > 0);
+    const search = seen('ytd-masthead yt-searchbox, ytd-masthead ytd-searchbox, ytd-masthead #center');
+    const logo = seen('ytd-masthead ytd-topbar-logo-renderer');
+    if (!search || search.top > 60 || search.bottom < 0) return null;
+    const left = search.left - width - 16;
+    return left >= (logo ? logo.right + 28 : 150) ? {left, top: search.top + (search.height - PILL) / 2, side: '', fixed: true} : null;
   }
 
   /** Default place of the pill of a video: outside the frame, touching it. */
@@ -425,7 +515,7 @@
         pill.classList.add('dragging');
         panel?.close();
       }
-      const rect = memory.get(media)?.rect || media.getBoundingClientRect();
+      const rect = memory.get(media)?.area || media.getBoundingClientRect();
       drag.place = {
         fx: (drag.left + dx - rect.left) / Math.max(1, rect.width),
         fy: (drag.top + dy - rect.top) / Math.max(1, rect.height),
@@ -507,8 +597,9 @@
 
   function mediaRect(media) {
     const {rect, player} = anchorRect(media);
-    const isVideo = media instanceof HTMLVideoElement;
-    const big = isVideo ? rect.width >= 140 && rect.height >= 80 : rect.width >= 120 && rect.height >= 16;
+    const isCard = cover?.node === media;
+    const isVideo = isCard || media instanceof HTMLVideoElement;
+    const big = isCard ? rect.width >= 90 && rect.height >= 48 : isVideo ? rect.width >= 140 && rect.height >= 80 : rect.width >= 120 && rect.height >= 16;
     const onScreen = rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
     const style = big && onScreen ? getComputedStyle(media) : null;
     const visible = !!style && style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0.05;
@@ -535,14 +626,14 @@
       panel?.close();
     }
     placeHost();
+    updateCover();
     const fullscreen = document.fullscreenElement;
     const canShowInFullscreen = !!fullscreenParent();
     let framed = null;
     for (const [media, pill] of pills) {
       if (!media.isConnected) {
-        pill.remove();
-        pills.delete(media);
-        if (panel?.media === media) panel.close();
+        if (cover?.node === media) cover = null;
+        detach(media);
         continue;
       }
       const known = memory.get(media) || {};
@@ -554,19 +645,26 @@
       let kind = kindOf(media);
       // A hover preview ends as soon as the pointer leaves the thumbnail, and its <video> moves
       // on to the next card: while the pill or its menu is in use both stay where they were.
-      const held = known.kind === 'preview' && known.rect && (open || dragging || overOld);
+      const held = known.kind === 'preview' && known.rect && cover?.node !== media && (open || dragging || overOld);
       if (held) {
         rect = known.rect;
         kind = 'preview';
         visible = true;
       }
       const {isVideo, player} = now;
+      const shortRoom = cover?.node === media && rect.width < 150;
+      if (YOUTUBE) pill.classList.toggle('long', isVideo && !shortRoom);
       const width = pill.offsetWidth || 66;
+      const isWatch = kind === 'watch';
+      // The button of a watch page belongs to the page: measured from the window, always there.
+      const area = isWatch ? {left: 0, top: 0, width: innerWidth, height: innerHeight} : rect;
       const movable = isVideo || rect.height >= 40;
       let place;
       const custom = dragging && drag.place ? drag.place : places[kind];
       if (movable && custom) {
-        place = {left: rect.left + custom.fx * rect.width, top: rect.top + custom.fy * rect.height, side: ''};
+        place = {left: area.left + custom.fx * area.width, top: area.top + custom.fy * area.height, side: '', fixed: isWatch};
+      } else if (isWatch) {
+        place = headerPlace(width) || dock(rect, width, kind);
       } else if (movable) {
         place = dock(rect, width, kind);
       } else {
@@ -583,19 +681,23 @@
       const started = !!known.playUntil && known.playUntil > Date.now() && kind !== 'preview';
       // YouTube hides its controls after a while; hide with them (IDM-like),
       // but never while the pointer is on the pill itself.
-      const idle = !onPill && !started && !!player?.classList?.contains('ytp-autohide');
+      const overPicture = box.right > rect.left && box.left < rect.right && box.bottom > rect.top + 2 && box.top < rect.bottom - 2;
+      const idle = !onPill && !started && !!player?.classList?.contains('ytp-autohide') && (!isWatch || overPicture);
+      const always = isWatch && place.fixed && rect.width > 0;
       const fsOk = !fullscreen || (canShowInFullscreen && fullscreen.contains(media));
-      let show = visible && fsOk && (dragging || open || ((hovered || started || !isVideo) && !idle));
+      let show = (visible || always) && fsOk && (dragging || open || ((hovered || started || always || !isVideo) && !idle));
+      // The cover below already has the button of this video.
+      if (kind === 'preview' && cover && cover.node !== media && !dragging && !open) show = false;
       if (show && !dragging && !open && covered(box, media)) show = false;
       pill.style.top = `${Math.round(top)}px`;
       pill.style.left = `${Math.round(left)}px`;
       pill.dataset.side = show && left === place.left && top === place.top ? place.side : '';
       pill.classList.toggle('show', show);
       for (const button of pill.querySelectorAll('button')) button.tabIndex = show ? 0 : -1;
-      if (show && isVideo && (onPill || dragging || open)) framed = rect;
-      memory.set(media, {...known, rect, box, shown: show, kind,
+      if (show && isVideo && (onPill || dragging || open) && visible) framed = rect;
+      memory.set(media, {...known, rect, area, box, shown: show, kind,
         link: held ? known.link : show ? videoLink(media, kind) : known.link || ''});
-      if (open && (!visible || !fsOk)) panel.close();
+      if (open && ((!visible && !always) || !fsOk)) panel.close();
     }
     // Which video the pill belongs to: a thin frame around it while the pill is in use.
     frameBox.classList.toggle('show', !!framed && !fullscreen);
@@ -632,6 +734,7 @@
         'aria-expanded': 'false',
       },
       icon('download'),
+      h('span', {text: 'Videoyu indir'}),
     );
     const pill = h('div', {class: 'pill'}, main, quick);
     makeDraggable(pill, media);
@@ -678,7 +781,7 @@
 
   const onPointer = (event) => {
     pointer = {x: event.clientX, y: event.clientY};
-    if (pills.size) scheduleLayout();
+    if (pills.size || YOUTUBE) scheduleLayout();
   };
 
   const onOutside = (event) => {
@@ -699,6 +802,7 @@
     enabled = true;
     observer = new MutationObserver(onMutations);
     observer.observe(document.documentElement, {childList: true, subtree: true});
+    if (YOUTUBE) ensureHost();
     for (const type of ['play', 'loadedmetadata', 'loadstart']) document.addEventListener(type, onPlay, true);
     addEventListener('scroll', scheduleLayout, {capture: true, passive: true});
     addEventListener('resize', scheduleLayout, {passive: true});
@@ -728,6 +832,7 @@
     scanTimer = 0;
     for (const pill of pills.values()) pill.remove();
     pills.clear();
+    cover = null;
     host?.remove();
     host = null;
   }
@@ -759,6 +864,7 @@
     let kind = 'video';
     let kindChosen = false;
     let probeState = 'idle'; // idle | loading | ready | error
+    let heightChosen = false;
 
     const status = h('div', {class: 'status', role: 'status', 'aria-live': 'polite'});
     const setStatus = (text, tone = '', {busy = false, action = null} = {}) => {
@@ -833,12 +939,15 @@
 
       if (isVideo) {
         if (probeState === 'loading') {
-          fillSelect(qualitySelect, [['', 'Kaliteler alınıyor…']]);
-          qualitySelect.disabled = true;
+          // Usable at once: the app takes the nearest quality the video has.
+          const previous = heightChosen ? qualitySelect.value : String(info.defaults?.video_height || 0);
+          fillSelect(qualitySelect, HEIGHTS, previous);
+          qualitySelect.disabled = !current();
         } else {
           const options = reply?.videoOptions?.length ? reply.videoOptions : [{value: 0, label: 'En iyi'}];
-          const previous = qualitySelect.value;
-          fillSelect(qualitySelect, options.map((option) => [option.value, option.label]), previous);
+          const wanted = Number(heightChosen ? qualitySelect.value : info.defaults?.video_height) || 0;
+          const nearest = options.find((option) => option.value <= wanted && option.value > 0) || options[0];
+          fillSelect(qualitySelect, options.map((option) => [option.value, option.label]), wanted ? nearest.value : 0);
           qualitySelect.disabled = false;
         }
         fillSelect(formatSelect, VIDEO_FORMATS, formatSelect.value || info.defaults?.video_format || 'mp4');
@@ -970,12 +1079,21 @@
     backButton.addEventListener('click', () => showView('menu'));
     startButton.addEventListener('click', (event) => event.isTrusted && startDownload());
     closeButton.addEventListener('click', () => panel?.close());
+    qualitySelect.addEventListener('change', () => (heightChosen = true));
     videoTab.addEventListener('click', () => chooseKind('video'));
     audioTab.addEventListener('click', () => chooseKind('audio'));
     sourceSelect.addEventListener('change', () => {
       probeState = 'idle';
       if (!downloadView.hidden) loadProbe();
     });
+
+    // YouTube: the address of this video is known, nothing has to be collected first.
+    const known = YOUTUBE ? memory.get(media)?.link || cleanLink(location.href) : '';
+    if (known) {
+      candidates = [{url: known, label: 'YouTube'}];
+      sourcesReady = true;
+      fillSelect(sourceSelect, [[known, 'YouTube']]);
+    }
 
     layer.append(node);
     setExpanded(pill, true);
@@ -1003,6 +1121,7 @@
       })
       .catch(() => {});
 
+    if (known) return;
     // Candidate sources: DOM + performance entries + network (background).
     const found = discover(media);
     send({type: 'mt:sources', dom: found.dom, perf: found.perf, page: memory.get(media)?.link || ''})

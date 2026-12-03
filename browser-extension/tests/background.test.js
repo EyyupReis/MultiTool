@@ -82,6 +82,13 @@ test('channel / playlist button: one request with the section that is open', asy
     assert.match((await start(href)).error, /liste/, href);
   }
   assert.equal(jobs.length, 3);
+  // A mix exists only around a video: both parts are sent, nothing else.
+  await start('https://www.youtube.com/watch?v=aaaaaaaaaaa&list=RDEMabc_-1&start_radio=1&t=9', {output: 'audio', limit: 25});
+  assert.equal(jobs[3].url, 'https://www.youtube.com/watch?v=aaaaaaaaaaa&list=RDEMabc_-1');
+  assert.equal(jobs[3].limit, 25);
+  for (const href of ['https://www.youtube.com/playlist?list=RDabc', 'https://www.youtube.com/watch?v=aaaaaaaaaaa&list=LL']) {
+    assert.match((await start(href)).error, /liste/, href);
+  }
   assert.equal((await message({type: 'mt:list-status', id: 'c1'}, on('https://www.youtube.com/@kanal'))).status, 'done');
   assert.equal(fetchImpl.of('GET', '/api/collections/c1').length, 1);
   const other = await message({type: 'mt:list-start', href: 'https://evil.example/@kanal'},
