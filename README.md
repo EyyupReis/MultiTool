@@ -1,6 +1,16 @@
-# MultiTool 3.0
+<div align="center">
 
-<img src="assets/multitool.svg" width="96" align="right" alt="MultiTool simgesi">
+<img src="assets/multitool.svg" width="112" alt="MultiTool simgesi">
+
+# MultiTool
+
+**İndirme yöneticisi ve çevrimdışı transkripsiyon, tek uygulamada.**
+
+[Kurulum](#kurulum) · [Tarayıcı uzantısı](#tarayıcı-uzantısı--3-adım) · [Kullanım](#kullanım) · [Sorun giderme](#sorun-giderme) · [Değişiklikler](CHANGELOG.md)
+
+<img src="docs/ekran.png" width="860" alt="MultiTool indirmeler ekranı: 8 bağlantıyla süren indirmeler">
+
+</div>
 
 **MultiTool (MT)**, bilgisayarında çalışan iki araç bir arada:
 
@@ -31,11 +41,12 @@ Hesap, API anahtarı veya abonelik gerekmez.
 
 ### Arch Linux
 
-Gerekenler: `uv`, `ffmpeg` ve Chromium tabanlı bir tarayıcı (Chrome, Brave, Chromium, Edge).
+Gerekenler: `git`, `uv`, `ffmpeg` ve Chromium tabanlı bir tarayıcı (Chrome, Brave, Chromium, Edge).
 
 ```bash
-sudo pacman -S --needed uv ffmpeg
-cd ~/Desktop/MultiTool
+sudo pacman -S --needed git uv ffmpeg
+git clone https://github.com/EyyupReis/MultiTool.git
+cd MultiTool
 bash setup.sh
 ```
 
@@ -59,7 +70,7 @@ Paketler indirilemezse ama mevcut ortam zaten çalışıyorsa kurucu uyarı veri
 
 ### Windows
 
-1. Windows paketini bir klasöre çıkar.
+1. Depoyu indir (**Code → Download ZIP**) ve bir klasöre çıkar.
 2. [uv](https://docs.astral.sh/uv/getting-started/installation/) ve
    [FFmpeg](https://ffmpeg.org/download.html) kurulu ve PATH üzerinde olsun.
 3. `setup.cmd` dosyasını çalıştır. Sonraki açılışlarda masaüstündeki **MultiTool**
